@@ -15,19 +15,15 @@ interface AppVersionManager {
     val databaseSchemaVersion: Int
 
     fun getLaunchType(): LaunchType
-    fun shouldShowWhatsNew(isOnboarded: Boolean): Boolean
-    fun markWhatsNewSeen()
     fun getFormattedVersionString(): String
     fun getVersionDetails(): VersionDetails
-    fun getReleaseNotes(): AppVersionInfo
-    fun getAllReleaseNotes(): List<AppVersionInfo>
+    fun updateLastSeenVersion()
     fun setLastSeenVersionCodeForTesting(versionCode: Long)
 }
 
 @Singleton
 class AppVersionManagerImpl @Inject constructor(
     @ApplicationContext private val context: Context?,
-    private val releaseNotesRepository: ReleaseNotesRepository,
     customPrefs: SharedPreferences? = null,
     injectedVersionCode: Long? = null,
     injectedVersionName: String? = null,
@@ -96,14 +92,7 @@ class AppVersionManagerImpl @Inject constructor(
         }
     }
 
-    override fun shouldShowWhatsNew(isOnboarded: Boolean): Boolean {
-        if (!isOnboarded) return false
-        val lastSeen = lastSeenVersionCode
-        // Show if first time on an onboarded install or upgraded to a higher version
-        return lastSeen < currentVersionCode
-    }
-
-    override fun markWhatsNewSeen() {
+    override fun updateLastSeenVersion() {
         prefs.edit()
             .putLong(PREF_LAST_SEEN_VERSION_CODE, currentVersionCode)
             .apply()
@@ -121,15 +110,6 @@ class AppVersionManagerImpl @Inject constructor(
             launchType = getLaunchType(),
             lastSeenVersionCode = lastSeenVersionCode
         )
-    }
-
-    override fun getReleaseNotes(): AppVersionInfo {
-        return releaseNotesRepository.getReleaseNotesForVersion(currentVersionCode)
-            ?: releaseNotesRepository.getLatestReleaseNotes()
-    }
-
-    override fun getAllReleaseNotes(): List<AppVersionInfo> {
-        return releaseNotesRepository.getAllReleaseNotes()
     }
 
     override fun setLastSeenVersionCodeForTesting(versionCode: Long) {

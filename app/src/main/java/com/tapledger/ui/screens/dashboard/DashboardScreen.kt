@@ -105,7 +105,6 @@ import com.tapledger.core.model.MoneyFormatter
 import com.tapledger.core.util.PermissionUtils
 import com.tapledger.domain.model.BudgetCategorySummary
 import com.tapledger.domain.model.BudgetPeriodSummary
-import com.tapledger.ui.components.AccountCard
 import com.tapledger.ui.components.BucketProgressCard
 import com.tapledger.ui.components.MoneyIndicator
 import com.tapledger.ui.components.MoneySemantic
@@ -117,9 +116,7 @@ import com.tapledger.ui.components.StatBlock
 import com.tapledger.ui.components.TransactionRow
 import com.tapledger.service.FinancialNotificationListenerService
 import com.tapledger.ui.screens.dashboard.components.DashboardBucketRingsCard
-import com.tapledger.ui.screens.dashboard.components.DashboardBurnUpCard
 import com.tapledger.ui.screens.dashboard.components.DashboardHeroRingCard
-import com.tapledger.ui.screens.dashboard.components.DashboardSixPeriodTrendCard
 import com.tapledger.ui.screens.dashboard.components.SettingsBottomSheet
 import com.tapledger.ui.screens.dashboard.components.SafeDailySpendPill
 import com.tapledger.ui.theme.ExpenseRed
@@ -144,8 +141,7 @@ fun DashboardScreen(
     onNavigateToDiagnostics: () -> Unit,
     onNavigateToInsights: () -> Unit = {},
     onNavigateToAppLockSettings: () -> Unit = {},
-    onNavigateToLoans: () -> Unit = {},
-    onShowWhatsNew: () -> Unit = {}
+    onNavigateToLoans: () -> Unit = {}
 ) {
 
     val context = LocalContext.current
@@ -626,19 +622,21 @@ fun DashboardScreen(
                     )
                 }
 
-                // 3. V2: Burn-Up Line Card (Pace vs cap, scrubbable)
-                item(key = "budget_burn_up") {
-                    DashboardBurnUpCard(
-                        burnUpState = state.burnUpChartState
+                // 3. 50/30/20 Budget Buckets (Needs, Wants, Savings allocation)
+                item(key = "budget_bucket_rings") {
+                    DashboardBucketRingsCard(
+                        bucketRingsState = state.bucketRingsState,
+                        onManageCategories = onNavigateToCategories
                     )
                 }
 
-                // 4. Category Envelopes (Core daily operational view)
+                // 4. Category Envelopes (Top 5 active envelopes preview)
                 state.budgetSummary?.let { bs ->
+                    val topCategories = bs.categorySummaries.take(5)
                     item(key = "category_budgets_header") {
                         SectionHeader(
-                            title = "Category Budgets",
-                            subtitle = "${bs.categorySummaries.size} active categories",
+                            title = "Top Categories",
+                            subtitle = if (bs.categorySummaries.size > 5) "Showing top 5 of ${bs.categorySummaries.size} categories" else "${bs.categorySummaries.size} active categories",
                             actionText = "Manage",
                             onActionClick = onNavigateToCategories
                         )
@@ -687,15 +685,33 @@ fun DashboardScreen(
                     }
 
                     items(
-                        items = bs.categorySummaries,
+                        items = topCategories,
                         key = { "cat_${it.allocation.categoryId}" }
                     ) { catSummary ->
                         DashboardCategoryRow(summary = catSummary)
                     }
+
+                    if (bs.categorySummaries.size > 5) {
+                        item(key = "category_budgets_view_all") {
+                            OutlinedButton(
+                                onClick = onNavigateToCategories,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = Spacing.xxs),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    text = "View All ${bs.categorySummaries.size} Categories",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        }
+                    }
                 }
 
-                // 5. Recent Activity (Quick ledger verification)
+                // 5. Recent Activity (Latest 3 ledger entries)
                 if (state.recentTransactions.isNotEmpty()) {
+                    val recentPreview = state.recentTransactions.take(3)
                     item(key = "recent_activity_header") {
                         SectionHeader(
                             title = "Recent Activity",
@@ -706,7 +722,7 @@ fun DashboardScreen(
                     }
 
                     items(
-                        items = state.recentTransactions,
+                        items = recentPreview,
                         key = { "tx_${it.id}" }
                     ) { tx ->
                         TransactionRow(
@@ -714,44 +730,6 @@ fun DashboardScreen(
                             onClick = onNavigateToTransactions
                         )
                     }
-                }
-
-                // 6. Accounts (Available balances & credit owed)
-                if (state.accountSummaries.isNotEmpty()) {
-                    item(key = "accounts_header") {
-                        SectionHeader(
-                            title = "Accounts",
-                            subtitle = "Available balances & credit owed",
-                            actionText = "View All",
-                            onActionClick = onNavigateToAccounts
-                        )
-                    }
-
-                    items(
-                        items = state.accountSummaries,
-                        key = { "acc_${it.account.id}" }
-                    ) { accSummary ->
-                        AccountCard(
-                            summary = accSummary,
-                            onClick = onNavigateToAccounts
-                        )
-                    }
-                }
-
-                // 7. V3: 50/30/20 Budget Buckets
-                item(key = "budget_bucket_rings") {
-                    DashboardBucketRingsCard(
-                        bucketRingsState = state.bucketRingsState,
-                        onManageCategories = onNavigateToCategories
-                    )
-                }
-
-                // 8. V4: Multi-Period Trend (Collapsed by default on home screen, full deep-dive in Insights)
-                item(key = "six_period_trend") {
-                    DashboardSixPeriodTrendCard(
-                        trendState = state.sixPeriodTrendState,
-                        initiallyExpanded = false
-                    )
                 }
 
                 item(key = "bottom_scroll_clearance") {
@@ -819,8 +797,7 @@ fun DashboardScreen(
                     isLoanTrackerEnabled = state.isLoanTrackerEnabled,
                     onNavigateToBackup = onNavigateToBackup,
                     onNavigateToAppLockSettings = onNavigateToAppLockSettings,
-                    onNavigateToDiagnostics = onNavigateToDiagnostics,
-                    onShowWhatsNew = onShowWhatsNew
+                    onNavigateToDiagnostics = onNavigateToDiagnostics
                 )
             }
         }

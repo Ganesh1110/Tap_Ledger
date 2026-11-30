@@ -52,7 +52,6 @@ fun TapLedgerNavGraph(
     navController: NavHostController = rememberNavController(),
     startDestination: String = Screen.Dashboard.route,
     initialDashboardScrollIndex: Int = 0,
-    onShowWhatsNew: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     NavHost(
@@ -88,8 +87,7 @@ fun TapLedgerNavGraph(
                 onNavigateToDiagnostics = { navController.navigate(Screen.DataDiagnostics.route) },
                 onNavigateToInsights = { navController.navigate(Screen.Insights.route) },
                 onNavigateToAppLockSettings = { navController.navigate(Screen.AppLockSettings.route) },
-                onNavigateToLoans = { navController.navigate(Screen.Loans.route) },
-                onShowWhatsNew = onShowWhatsNew
+                onNavigateToLoans = { navController.navigate(Screen.Loans.route) }
             )
         }
 

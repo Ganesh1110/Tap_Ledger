@@ -13,7 +13,6 @@ import com.tapledger.core.security.FakeMpinKeystore
 import com.tapledger.core.security.FakeSharedPreferences
 import com.tapledger.core.security.MpinManagerImpl
 import com.tapledger.core.version.AppVersionManagerImpl
-import com.tapledger.core.version.ReleaseNotesRepositoryImpl
 import com.tapledger.data.backup.BackupManager
 import com.tapledger.data.repository.OnboardingRepository
 import kotlinx.coroutines.Dispatchers
@@ -78,10 +77,8 @@ class MainViewModelTest {
         mpinManager = MpinManagerImpl(keystore = keystore, clock = clock, prefs = mpinPrefs)
         appLockCoordinator = AppLockCoordinator(mpinManager, clock)
 
-        val releaseRepo = ReleaseNotesRepositoryImpl()
         versionManager = AppVersionManagerImpl(
             context = null,
-            releaseNotesRepository = releaseRepo,
             customPrefs = versionPrefs,
             injectedVersionCode = 1L,
             injectedVersionName = "1.0.0",
@@ -119,62 +116,6 @@ class MainViewModelTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
-    }
-
-    @Test
-    fun `shows whats new once user is onboarded and allows dismissal`() = runTest {
-        val viewModel = MainViewModel(
-            onboardingRepository = onboardingRepository,
-            mpinManager = mpinManager,
-            appLockCoordinator = appLockCoordinator,
-            appVersionManager = versionManager,
-            customPrefs = appStatePrefs
-        )
-
-        advanceUntilIdle()
-        assertThat(viewModel.shouldShowWhatsNew.value).isFalse()
-
-        // User finishes onboarding
-        accountsFlow.value = listOf(createTestAccount())
-        periodsFlow.value = listOf(createTestPeriod())
-        advanceUntilIdle()
-
-        // What's new popup triggers
-        assertThat(viewModel.shouldShowWhatsNew.value).isTrue()
-        assertThat(viewModel.currentReleaseNotes.versionName).isEqualTo("1.0.0")
-
-        // User clicks "Got It"
-        viewModel.dismissWhatsNew()
-        advanceUntilIdle()
-
-        assertThat(viewModel.shouldShowWhatsNew.value).isFalse()
-        assertThat(versionManager.lastSeenVersionCode).isEqualTo(1L)
-    }
-
-    @Test
-    fun `manual trigger opens whats new dialog`() = runTest {
-        val viewModel = MainViewModel(
-            onboardingRepository = onboardingRepository,
-            mpinManager = mpinManager,
-            appLockCoordinator = appLockCoordinator,
-            appVersionManager = versionManager,
-            customPrefs = appStatePrefs
-        )
-
-        // Version already seen
-        versionManager.markWhatsNewSeen()
-        accountsFlow.value = listOf(createTestAccount())
-        periodsFlow.value = listOf(createTestPeriod())
-        advanceUntilIdle()
-
-        assertThat(viewModel.shouldShowWhatsNew.value).isFalse()
-
-        // User opens What's New manually from Settings
-        viewModel.showWhatsNewManually()
-        assertThat(viewModel.shouldShowWhatsNew.value).isTrue()
-
-        viewModel.dismissWhatsNew()
-        assertThat(viewModel.shouldShowWhatsNew.value).isFalse()
     }
 
     @Test

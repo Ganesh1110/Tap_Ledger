@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
@@ -47,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import com.tapledger.BuildConfig
 import com.tapledger.ui.theme.IncomeGreen
 import com.tapledger.ui.theme.Spacing
-import com.tapledger.ui.theme.WarningAmber
 
 private data class SettingItem(
     val title: String,
@@ -67,8 +65,7 @@ fun SettingsBottomSheet(
     isLoanTrackerEnabled: Boolean = true,
     onNavigateToBackup: () -> Unit,
     onNavigateToAppLockSettings: () -> Unit,
-    onNavigateToDiagnostics: () -> Unit,
-    onShowWhatsNew: () -> Unit
+    onNavigateToDiagnostics: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scrollState = rememberScrollState()
@@ -120,14 +117,6 @@ fun SettingsBottomSheet(
             iconTint = errorColor,
             iconBgColor = errorColor.copy(alpha = 0.12f),
             onClick = onNavigateToDiagnostics
-        ),
-        SettingItem(
-            title = "What's New & Updates",
-            subtitle = "Version release notes & recent improvements",
-            icon = Icons.Default.AutoAwesome,
-            iconTint = WarningAmber,
-            iconBgColor = WarningAmber.copy(alpha = 0.15f),
-            onClick = onShowWhatsNew
         )
     )
 

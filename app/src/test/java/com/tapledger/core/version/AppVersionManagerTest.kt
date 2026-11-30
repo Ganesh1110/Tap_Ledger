@@ -8,19 +8,16 @@ import org.junit.Test
 class AppVersionManagerTest {
 
     private lateinit var prefs: FakeSharedPreferences
-    private lateinit var releaseNotesRepo: ReleaseNotesRepository
 
     @Before
     fun setUp() {
         prefs = FakeSharedPreferences()
-        releaseNotesRepo = ReleaseNotesRepositoryImpl()
     }
 
     @Test
     fun `first install detects launch type and registers install version`() {
         val manager = AppVersionManagerImpl(
             context = null,
-            releaseNotesRepository = releaseNotesRepo,
             customPrefs = prefs,
             injectedVersionCode = 1L,
             injectedVersionName = "1.0.0",
@@ -34,44 +31,25 @@ class AppVersionManagerTest {
     }
 
     @Test
-    fun `shouldShowWhatsNew is false while user is not onboarded`() {
+    fun `updateLastSeenVersion updates lastSeenVersionCode and sets normal launch type`() {
         val manager = AppVersionManagerImpl(
             context = null,
-            releaseNotesRepository = releaseNotesRepo,
             customPrefs = prefs,
             injectedVersionCode = 1L,
             injectedVersionName = "1.0.0",
             injectedDatabaseVersion = 2
         )
 
-        // Do not interrupt onboarding
-        assertThat(manager.shouldShowWhatsNew(isOnboarded = false)).isFalse()
-        // Once onboarded, first time users should see What's New
-        assertThat(manager.shouldShowWhatsNew(isOnboarded = true)).isTrue()
-    }
+        assertThat(manager.getLaunchType()).isEqualTo(LaunchType.FirstInstall)
 
-    @Test
-    fun `markWhatsNewSeen updates lastSeenVersionCode and dismisses popup`() {
-        val manager = AppVersionManagerImpl(
-            context = null,
-            releaseNotesRepository = releaseNotesRepo,
-            customPrefs = prefs,
-            injectedVersionCode = 1L,
-            injectedVersionName = "1.0.0",
-            injectedDatabaseVersion = 2
-        )
-
-        assertThat(manager.shouldShowWhatsNew(isOnboarded = true)).isTrue()
-
-        manager.markWhatsNewSeen()
+        manager.updateLastSeenVersion()
 
         assertThat(manager.lastSeenVersionCode).isEqualTo(1L)
-        assertThat(manager.shouldShowWhatsNew(isOnboarded = true)).isFalse()
         assertThat(manager.getLaunchType()).isEqualTo(LaunchType.Normal)
     }
 
     @Test
-    fun `upgrade detection triggers WhatsNew popup`() {
+    fun `upgrade detection identifies version increase`() {
         // User had previously seen version 1
         prefs.storage[AppVersionManagerImpl.PREF_LAST_SEEN_VERSION_CODE] = 1L
         prefs.storage[AppVersionManagerImpl.PREF_FIRST_INSTALL_VERSION_CODE] = 1L
@@ -79,7 +57,6 @@ class AppVersionManagerTest {
         // App updated to version 2
         val manager = AppVersionManagerImpl(
             context = null,
-            releaseNotesRepository = releaseNotesRepo,
             customPrefs = prefs,
             injectedVersionCode = 2L,
             injectedVersionName = "1.1.0",
@@ -87,13 +64,10 @@ class AppVersionManagerTest {
         )
 
         assertThat(manager.getLaunchType()).isEqualTo(LaunchType.Upgrade(fromVersionCode = 1L, toVersionCode = 2L))
-        assertThat(manager.shouldShowWhatsNew(isOnboarded = true)).isTrue()
 
-        // After user sees it and clicks "Got It"
-        manager.markWhatsNewSeen()
+        manager.updateLastSeenVersion()
 
         assertThat(manager.lastSeenVersionCode).isEqualTo(2L)
-        assertThat(manager.shouldShowWhatsNew(isOnboarded = true)).isFalse()
         assertThat(manager.getLaunchType()).isEqualTo(LaunchType.Normal)
     }
 
@@ -103,7 +77,6 @@ class AppVersionManagerTest {
 
         val manager = AppVersionManagerImpl(
             context = null,
-            releaseNotesRepository = releaseNotesRepo,
             customPrefs = prefs,
             injectedVersionCode = 2L,
             injectedVersionName = "1.1.0",
@@ -111,14 +84,12 @@ class AppVersionManagerTest {
         )
 
         assertThat(manager.getLaunchType()).isEqualTo(LaunchType.Downgrade(fromVersionCode = 3L, toVersionCode = 2L))
-        assertThat(manager.shouldShowWhatsNew(isOnboarded = true)).isFalse()
     }
 
     @Test
     fun `version formatting and details contain complete metadata`() {
         val manager = AppVersionManagerImpl(
             context = null,
-            releaseNotesRepository = releaseNotesRepo,
             customPrefs = prefs,
             injectedVersionCode = 1L,
             injectedVersionName = "1.0.0",
@@ -132,28 +103,5 @@ class AppVersionManagerTest {
         assertThat(details.versionCode).isEqualTo(1L)
         assertThat(details.databaseSchemaVersion).isEqualTo(2)
         assertThat(details.launchType).isEqualTo(LaunchType.FirstInstall)
-    }
-
-    @Test
-    fun `release notes repository provides rich changelog highlights`() {
-        val latest = releaseNotesRepo.getLatestReleaseNotes()
-        assertThat(latest.versionCode).isAtLeast(1L)
-        assertThat(latest.versionName).isNotEmpty()
-        assertThat(latest.releaseDate).isNotEmpty()
-        assertThat(latest.title).isNotEmpty()
-        assertThat(latest.summary).isNotEmpty()
-        assertThat(latest.highlights).isNotEmpty()
-
-        // Verify each highlight has valid content and categories
-        for (highlight in latest.highlights) {
-            assertThat(highlight.title).isNotEmpty()
-            assertThat(highlight.description).isNotEmpty()
-            assertThat(highlight.category).isNotNull()
-        }
-
-        val allNotes = releaseNotesRepo.getAllReleaseNotes()
-        assertThat(allNotes).isNotEmpty()
-        val versionCodes = allNotes.map { it.versionCode }
-        assertThat(versionCodes).isEqualTo(versionCodes.sortedDescending())
     }
 }
