@@ -83,16 +83,24 @@ class SubscriptionsWidgetProvider : AppWidgetProvider() {
                     val totalUnpaidPaise = unpaid.sumOf { it.amountPaise }
                     val hikeMap = hikes.associateBy { it.commitmentName.lowercase() }
 
+                    val isPrivacy = com.tapledger.core.security.PrivacyModeManager.isPrivacyMode.value
+
                     for (widgetId in appWidgetIds) {
                         val views = RemoteViews(context.packageName, R.layout.widget_subscriptions)
 
                         views.setTextViewText(
                             R.id.tv_widget_sub_total,
-                            if (totalUnpaidPaise > 0L) "${MoneyFormatter.formatPaiseToRupees(totalUnpaidPaise)} Due" else "0 Due"
+                            if (isPrivacy) "•••• Due"
+                            else if (totalUnpaidPaise > 0L) "${MoneyFormatter.formatPaiseToRupees(totalUnpaidPaise)} Due" else "0 Due"
                         )
 
                         if (unpaid.isEmpty()) {
                             views.setViewVisibility(R.id.tv_widget_sub_empty, View.VISIBLE)
+                            if (activeCommitments.isEmpty()) {
+                                views.setTextViewText(R.id.tv_widget_sub_empty, "No recurring bills set up yet.\nTap to manage in TapLedger.")
+                            } else {
+                                views.setTextViewText(R.id.tv_widget_sub_empty, "All recurring bills paid this month! ✨")
+                            }
                             views.setViewVisibility(R.id.row_sub_1, View.GONE)
                             views.setViewVisibility(R.id.row_sub_2, View.GONE)
                             views.setViewVisibility(R.id.row_sub_3, View.GONE)
@@ -104,7 +112,7 @@ class SubscriptionsWidgetProvider : AppWidgetProvider() {
                             if (item1 != null) {
                                 views.setViewVisibility(R.id.row_sub_1, View.VISIBLE)
                                 views.setTextViewText(R.id.tv_sub_name_1, item1.name)
-                                views.setTextViewText(R.id.tv_sub_amount_1, MoneyFormatter.formatPaiseToRupees(item1.amountPaise))
+                                views.setTextViewText(R.id.tv_sub_amount_1, if (isPrivacy) "••••" else MoneyFormatter.formatPaiseToRupees(item1.amountPaise))
                                 val dueLabel = when {
                                     item1.daysUntilDue == 0 -> "Due today!"
                                     item1.daysUntilDue in 1..3 -> "Due in ${item1.daysUntilDue} days"
@@ -126,7 +134,7 @@ class SubscriptionsWidgetProvider : AppWidgetProvider() {
                             if (item2 != null) {
                                 views.setViewVisibility(R.id.row_sub_2, View.VISIBLE)
                                 views.setTextViewText(R.id.tv_sub_name_2, item2.name)
-                                views.setTextViewText(R.id.tv_sub_amount_2, MoneyFormatter.formatPaiseToRupees(item2.amountPaise))
+                                views.setTextViewText(R.id.tv_sub_amount_2, if (isPrivacy) "••••" else MoneyFormatter.formatPaiseToRupees(item2.amountPaise))
                                 val dueLabel = when {
                                     item2.daysUntilDue == 0 -> "Due today!"
                                     item2.daysUntilDue in 1..3 -> "Due in ${item2.daysUntilDue} days"
@@ -148,7 +156,7 @@ class SubscriptionsWidgetProvider : AppWidgetProvider() {
                             if (item3 != null) {
                                 views.setViewVisibility(R.id.row_sub_3, View.VISIBLE)
                                 views.setTextViewText(R.id.tv_sub_name_3, item3.name)
-                                views.setTextViewText(R.id.tv_sub_amount_3, MoneyFormatter.formatPaiseToRupees(item3.amountPaise))
+                                views.setTextViewText(R.id.tv_sub_amount_3, if (isPrivacy) "••••" else MoneyFormatter.formatPaiseToRupees(item3.amountPaise))
                                 val dueLabel = when {
                                     item3.daysUntilDue == 0 -> "Due today!"
                                     item3.daysUntilDue in 1..3 -> "Due in ${item3.daysUntilDue} days"

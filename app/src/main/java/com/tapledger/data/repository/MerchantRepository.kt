@@ -128,4 +128,56 @@ class MerchantRepository @Inject constructor(
 
         merchantMapDao.insertOrUpdate(toSave)
     }
+
+    suspend fun addCustomRule(merchantKeyword: String, categoryId: Long) {
+        if (merchantKeyword.isBlank() || categoryId <= 0L) return
+        val normalized = merchantKeyword.trim().uppercase()
+        val now = DateTimeUtils.nowEpochMillis()
+        val existing = merchantMapDao.findByMerchantAndCategory(normalized, categoryId)
+        val entity = if (existing != null) {
+            existing.copy(
+                timesConfirmed = (existing.timesConfirmed + 5).coerceAtLeast(5),
+                timesOverridden = 0,
+                lastUsedAt = now
+            )
+        } else {
+            MerchantMapEntity(
+                merchantNormalized = normalized,
+                categoryId = categoryId,
+                timesConfirmed = 5,
+                timesOverridden = 0,
+                lastUsedAt = now
+            )
+        }
+        merchantMapDao.insertOrUpdate(entity)
+    }
+
+    suspend fun deleteRule(id: Long) {
+        merchantMapDao.deleteById(id)
+    }
+
+    suspend fun getAllRules(): List<MerchantMapEntity> {
+        return merchantMapDao.getAllSync()
+    }
+
+    /**
+     * Smart Match: tries exact canonical match first, then checks if any learned keyword
+     * is contained within the raw merchant narration.
+     */
+    suspend fun findSmartMatch(merchantRaw: String?): Long? {
+        if (merchantRaw.isNullOrBlank()) return null
+        if (isP2PTransfer(merchantRaw)) return null
+
+        // 1. Exact match
+        val exactMatch = getSuggestedCategoryId(merchantRaw)
+        if (exactMatch != null) return exactMatch
+
+        // 2. Keyword containment search
+        val cleanUpper = merchantRaw.trim().uppercase()
+        val allRules = merchantMapDao.getAllSync().filter { isHighConfidence(it.timesConfirmed, it.timesOverridden) }
+        val candidate = allRules.firstOrNull { rule ->
+            cleanUpper.contains(rule.merchantNormalized) || rule.merchantNormalized.contains(cleanUpper)
+        }
+        return candidate?.categoryId
+    }
 }

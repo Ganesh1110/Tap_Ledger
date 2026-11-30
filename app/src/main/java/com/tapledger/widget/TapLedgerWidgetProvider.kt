@@ -45,6 +45,7 @@ class TapLedgerWidgetProvider : AppWidgetProvider() {
         if (intent.action == ACTION_TOGGLE_PRIVACY) {
             PrivacyModeManager.toggle()
             updateAll(context)
+            SubscriptionsWidgetProvider.updateAll(context)
         }
     }
 

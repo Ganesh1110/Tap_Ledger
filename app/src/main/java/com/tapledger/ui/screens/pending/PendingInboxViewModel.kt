@@ -46,7 +46,7 @@ class PendingInboxViewModel @Inject constructor(
                 _pendingTransactions.value = txList
                 val suggestions = mutableMapOf<Long, Long>()
                 for (tx in txList) {
-                    val suggestedCatId = merchantRepository.getSuggestedCategoryId(tx.merchantRaw)
+                    val suggestedCatId = merchantRepository.findSmartMatch(tx.merchantRaw) ?: merchantRepository.getSuggestedCategoryId(tx.merchantRaw)
                     if (suggestedCatId != null) {
                         suggestions[tx.id] = suggestedCatId
                     }
@@ -84,6 +84,37 @@ class PendingInboxViewModel @Inject constructor(
                 transactionRepository.confirmTransaction(transactionId, "Confirmed from Pending Inbox")
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Failed to confirm transaction"
+            }
+        }
+    }
+
+    fun confirmAllSuggested() {
+        viewModelScope.launch {
+            try {
+                val currentPending = _pendingTransactions.value
+                val suggestions = _suggestedCategoryMap.value
+                val defaultAccount = _accounts.value.firstOrNull()?.id
+                for (tx in currentPending) {
+                    val catId = suggestions[tx.id]
+                    if (catId != null) {
+                        val targetAccountId = tx.accountId ?: defaultAccount
+                        if (targetAccountId != null) {
+                            if (tx.accountId == null) {
+                                transactionRepository.assignAccount(tx.id, targetAccountId)
+                            }
+                            tx.merchantRaw?.let { merchant ->
+                                merchantRepository.rememberMerchantCategory(merchant, catId)
+                            }
+                            transactionRepository.splitTransaction(
+                                transactionId = tx.id,
+                                allocations = listOf(Pair(catId, tx.amountPaise)),
+                                reason = "Auto-confirmed via Smart Rules"
+                            )
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Failed to auto-confirm suggested transactions"
             }
         }
     }

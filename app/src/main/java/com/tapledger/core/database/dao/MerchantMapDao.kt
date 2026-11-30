@@ -25,4 +25,13 @@ interface MerchantMapDao {
 
     @Query("SELECT * FROM merchant_map ORDER BY last_used_at DESC")
     fun observeAll(): Flow<List<MerchantMapEntity>>
+
+    @Query("SELECT * FROM merchant_map ORDER BY times_confirmed DESC, last_used_at DESC")
+    suspend fun getAllSync(): List<MerchantMapEntity>
+
+    @Query("DELETE FROM merchant_map WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM merchant_map WHERE merchant_normalized = :merchantNormalized")
+    suspend fun deleteByMerchant(merchantNormalized: String)
 }

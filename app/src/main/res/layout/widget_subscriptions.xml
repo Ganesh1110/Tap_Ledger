@@ -35,12 +35,13 @@
             android:textColor="#E0E0E0" />
     </RelativeLayout>
 
-    <View
+    <ImageView
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:layout_marginTop="8dp"
         android:layout_marginBottom="6dp"
-        android:background="#26FFFFFF" />
+        android:background="#26FFFFFF"
+        android:contentDescription="@null" />
 
     <!-- Empty State -->
     <TextView

@@ -78,16 +78,7 @@ class FinancialNotificationListenerService : NotificationListenerService() {
 
             val componentName = ComponentName(context, FinancialNotificationListenerService::class.java)
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                try {
-                    requestRebind(componentName)
-                    Log.i("TapLedgerListener", "Standard requestRebind called")
-                } catch (e: Exception) {
-                    Log.w("TapLedgerListener", "Standard requestRebind call failed: ${e.message}")
-                }
-            }
-
-            if (forceToggleComponent || !isConnected) {
+            if (forceToggleComponent) {
                 try {
                     val pm = context.packageManager
                     pm.setComponentEnabledSetting(
@@ -100,16 +91,18 @@ class FinancialNotificationListenerService : NotificationListenerService() {
                         PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                         PackageManager.DONT_KILL_APP
                     )
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                        try {
-                            requestRebind(componentName)
-                        } catch (e: Exception) {
-                            Log.w("TapLedgerListener", "Secondary requestRebind call failed: ${e.message}")
-                        }
-                    }
-                    Log.i("TapLedgerListener", "NotificationListener component toggled and rebind requested")
+                    Log.i("TapLedgerListener", "NotificationListener component toggled")
                 } catch (e: Exception) {
                     Log.w("TapLedgerListener", "Failed to toggle component enabled setting", e)
+                }
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                try {
+                    requestRebind(componentName)
+                    Log.i("TapLedgerListener", "Standard requestRebind called")
+                } catch (e: Exception) {
+                    Log.w("TapLedgerListener", "Standard requestRebind call failed: ${e.message}")
                 }
             }
         }

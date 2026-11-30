@@ -381,7 +381,7 @@ fun DashboardScreen(
                                         Button(
                                             onClick = {
                                                 if (!isListenerGranted) {
-                                                    val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                                    val intent = PermissionUtils.createNotificationListenerSettingsIntent()
                                                     context.startActivity(intent)
                                                 } else {
                                                     FinancialNotificationListenerService.requestRebindService(context, forceToggleComponent = true)

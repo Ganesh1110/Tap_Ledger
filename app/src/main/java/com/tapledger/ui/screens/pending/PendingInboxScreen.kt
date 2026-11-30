@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Done
@@ -101,7 +102,8 @@ import kotlinx.coroutines.launch
 fun PendingInboxScreen(
     viewModel: PendingInboxViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit,
-    onNavigateToSetup: () -> Unit = {}
+    onNavigateToSetup: () -> Unit = {},
+    onNavigateToMerchantRules: () -> Unit = {}
 ) {
     val pendingTxs by viewModel.pendingTransactions.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
@@ -169,6 +171,12 @@ fun PendingInboxScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onNavigateToMerchantRules) {
+                        Icon(
+                            imageVector = Icons.Default.Bolt,
+                            contentDescription = "Smart Merchant Rules"
+                        )
+                    }
                     IconButton(onClick = onNavigateToSetup) {
                         Icon(
                             imageVector = Icons.Default.Settings,

@@ -29,8 +29,12 @@ class NotificationListenerLivenessWorker(
         }
 
         val isConnected = FinancialNotificationListenerService.isConnected
-        if (!isConnected || FinancialNotificationListenerService.lastDisconnectedAt > FinancialNotificationListenerService.lastConnectedAt) {
-            FinancialNotificationListenerService.requestRebindService(context)
+        val isStalled = !isConnected || (FinancialNotificationListenerService.lastDisconnectedAt > FinancialNotificationListenerService.lastConnectedAt)
+        if (isStalled) {
+            val now = DateTimeUtils.nowEpochMillis()
+            val disconnectedDuration = now - FinancialNotificationListenerService.lastDisconnectedAt
+            val shouldForceToggle = FinancialNotificationListenerService.lastDisconnectedAt > 0L && disconnectedDuration > 300_000L
+            FinancialNotificationListenerService.requestRebindService(context, forceToggleComponent = shouldForceToggle)
         }
 
         return Result.success()
