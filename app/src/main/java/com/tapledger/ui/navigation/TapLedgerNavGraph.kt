@@ -15,6 +15,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.tapledger.core.security.MpinManager
 import com.tapledger.ui.screens.accounts.AccountsScreen
+import com.tapledger.ui.screens.ai.AiModelSettingsScreen
 import com.tapledger.ui.screens.backup.BackupRestoreScreen
 import com.tapledger.ui.screens.categories.CategoryManagementScreen
 import com.tapledger.ui.screens.dashboard.DashboardScreen
@@ -44,6 +45,7 @@ sealed class Screen(val route: String) {
     object Onboarding : Screen("onboarding")
     object MpinSetup : Screen("mpin_setup")
     object AppLockSettings : Screen("app_lock_settings")
+    object AiSettings : Screen("ai_settings")
 }
 
 
@@ -85,7 +87,8 @@ fun TapLedgerNavGraph(
                 onNavigateToSetup = { navController.navigate(Screen.Setup.route) },
                 onNavigateToCategories = { navController.navigate(Screen.CategoryManagement.route) },
                 onNavigateToInsights = { navController.navigate(Screen.Insights.route) },
-                onNavigateToAppLockSettings = { navController.navigate(Screen.AppLockSettings.route) }
+                onNavigateToAppLockSettings = { navController.navigate(Screen.AppLockSettings.route) },
+                onNavigateToAiSettings = { navController.navigate(Screen.AiSettings.route) }
             )
         }
 
@@ -178,6 +181,11 @@ fun TapLedgerNavGraph(
                 mpinManager = mpinManager,
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToSetup = { navController.navigate(Screen.MpinSetup.route) }
+            )
+        }
+        composable(Screen.AiSettings.route) {
+            AiModelSettingsScreen(
+                onNavigateBack = { navController.popBackStack() }
             )
         }
     }

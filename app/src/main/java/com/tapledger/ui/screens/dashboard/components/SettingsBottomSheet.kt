@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
@@ -62,7 +63,8 @@ fun SettingsBottomSheet(
     onDismissRequest: () -> Unit,
     onNavigateToSetup: () -> Unit,
     onNavigateToBackup: () -> Unit,
-    onNavigateToAppLockSettings: () -> Unit
+    onNavigateToAppLockSettings: () -> Unit,
+    onNavigateToAiSettings: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scrollState = rememberScrollState()
@@ -80,6 +82,14 @@ fun SettingsBottomSheet(
             iconTint = primaryColor,
             iconBgColor = primaryColor.copy(alpha = 0.12f),
             onClick = onNavigateToSetup
+        ),
+        SettingItem(
+            title = "On-Device AI Engine",
+            subtitle = "Local offline LLM, model selection & NPU acceleration",
+            icon = Icons.Default.Psychology,
+            iconTint = secondaryColor,
+            iconBgColor = secondaryColor.copy(alpha = 0.12f),
+            onClick = onNavigateToAiSettings
         ),
         SettingItem(
             title = "Backup & Restore",

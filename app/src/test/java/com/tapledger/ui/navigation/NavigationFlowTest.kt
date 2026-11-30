@@ -35,7 +35,8 @@ class NavigationFlowTest {
             Screen.Insights,
             Screen.Onboarding,
             Screen.MpinSetup,
-            Screen.AppLockSettings
+            Screen.AppLockSettings,
+            Screen.AiSettings
         )
 
         val routes = screens.map { it.route }
@@ -51,6 +52,7 @@ class NavigationFlowTest {
         assertThat(routes).contains("onboarding")
         assertThat(routes).contains("mpin_setup")
         assertThat(routes).contains("app_lock_settings")
+        assertThat(routes).contains("ai_settings")
 
         // Unique routes invariant
         assertThat(routes.distinct().size).isEqualTo(screens.size)

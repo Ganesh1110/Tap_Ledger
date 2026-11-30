@@ -138,7 +138,8 @@ fun DashboardScreen(
     onNavigateToSetup: () -> Unit,
     onNavigateToCategories: () -> Unit,
     onNavigateToInsights: () -> Unit = {},
-    onNavigateToAppLockSettings: () -> Unit = {}
+    onNavigateToAppLockSettings: () -> Unit = {},
+    onNavigateToAiSettings: () -> Unit = {}
 ) {
 
     val context = LocalContext.current
@@ -727,7 +728,8 @@ fun DashboardScreen(
                     onDismissRequest = { showSettingsMenu = false },
                     onNavigateToSetup = onNavigateToSetup,
                     onNavigateToBackup = onNavigateToBackup,
-                    onNavigateToAppLockSettings = onNavigateToAppLockSettings
+                    onNavigateToAppLockSettings = onNavigateToAppLockSettings,
+                    onNavigateToAiSettings = onNavigateToAiSettings
                 )
             }
         }
