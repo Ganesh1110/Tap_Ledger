@@ -81,8 +81,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AccountsScreen(
     viewModel: AccountsViewModel = hiltViewModel(),
-    onNavigateBack: () -> Unit = {},
-    onNavigateToLoans: () -> Unit = {}
+    onNavigateBack: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
@@ -322,17 +321,6 @@ fun AccountsScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("💳 Pay Full Bill (${MoneyFormatter.formatPaiseToRupees(kotlin.math.abs(summary.currentBalancePaise))})", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    if (summary.account.type == AccountType.LOAN) {
-                        Button(
-                            onClick = {
-                                showActionDialog = false
-                                onNavigateToLoans()
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("📊 Loan Details & Amortization", fontWeight = FontWeight.Bold)
                         }
                     }
                     OutlinedButton(

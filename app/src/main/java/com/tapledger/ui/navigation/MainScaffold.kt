@@ -10,8 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,9 +48,7 @@ data class BottomNavItem(
 val BOTTOM_NAV_ITEMS = listOf(
     BottomNavItem(Screen.Dashboard.route, "Home", Icons.Default.AccountBalanceWallet),
     BottomNavItem(Screen.Transactions.route, "Transactions", Icons.AutoMirrored.Filled.ReceiptLong),
-    BottomNavItem(Screen.Accounts.route, "Accounts", Icons.Default.AccountBalance),
-    BottomNavItem(Screen.Loans.route, "Loans", Icons.Default.Payments),
-    BottomNavItem(Screen.Insights.route, "Insights", Icons.Default.PieChart)
+    BottomNavItem(Screen.Accounts.route, "Accounts", Icons.Default.AccountBalance)
 )
 
 @Composable

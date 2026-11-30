@@ -67,4 +67,11 @@
     <string name="chart_pattern_hatched_desc">Budget overflow (spend &gt; 100%).</string>
     <string name="chart_pattern_dashed_title">Dashed / Hatch Line</string>
     <string name="chart_pattern_dashed_desc">Current period in progress or display-only spending projection.</string>
+    <!-- Shortcut & Widget Labels -->
+    <string name="shortcut_add_short">Add</string>
+    <string name="shortcut_add_long">Add Transaction</string>
+    <string name="shortcut_transactions_short">Transactions</string>
+    <string name="shortcut_transactions_long">View Transactions</string>
+    <string name="widget_name">TapLedger Overview</string>
+    <string name="widget_description">Quick add, net balance, and monthly budget progress</string>
 </resources>

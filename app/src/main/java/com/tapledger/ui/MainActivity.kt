@@ -77,6 +77,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        com.tapledger.widget.TapLedgerWidgetProvider.updateAll(this)
+    }
+
     fun triggerTestNotification() {
         val channelId = "tapledger_captured_tx"
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

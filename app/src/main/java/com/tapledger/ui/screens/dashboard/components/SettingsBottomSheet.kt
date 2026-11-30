@@ -61,11 +61,8 @@ private data class SettingItem(
 fun SettingsBottomSheet(
     onDismissRequest: () -> Unit,
     onNavigateToSetup: () -> Unit,
-    onNavigateToLoans: () -> Unit = {},
-    isLoanTrackerEnabled: Boolean = true,
     onNavigateToBackup: () -> Unit,
-    onNavigateToAppLockSettings: () -> Unit,
-    onNavigateToDiagnostics: () -> Unit
+    onNavigateToAppLockSettings: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scrollState = rememberScrollState()
@@ -84,16 +81,6 @@ fun SettingsBottomSheet(
             iconBgColor = primaryColor.copy(alpha = 0.12f),
             onClick = onNavigateToSetup
         ),
-        if (isLoanTrackerEnabled) {
-            SettingItem(
-                title = "Loans & EMIs",
-                subtitle = "Amortization, prepayments & EMI setup",
-                icon = Icons.Default.AccountBalance,
-                iconTint = primaryColor,
-                iconBgColor = primaryColor.copy(alpha = 0.12f),
-                onClick = onNavigateToLoans
-            )
-        } else null,
         SettingItem(
             title = "Backup & Restore",
             subtitle = "Export JSON/CSV backup or restore your data",
@@ -109,14 +96,6 @@ fun SettingsBottomSheet(
             iconTint = primaryColor,
             iconBgColor = primaryColor.copy(alpha = 0.12f),
             onClick = onNavigateToAppLockSettings
-        ),
-        SettingItem(
-            title = "Data Health & Diagnostics",
-            subtitle = "Verify ledger consistency & check audit logs",
-            icon = Icons.Default.Security,
-            iconTint = errorColor,
-            iconBgColor = errorColor.copy(alpha = 0.12f),
-            onClick = onNavigateToDiagnostics
         )
     )
 

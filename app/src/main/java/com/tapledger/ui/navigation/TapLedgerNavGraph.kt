@@ -18,10 +18,8 @@ import com.tapledger.ui.screens.accounts.AccountsScreen
 import com.tapledger.ui.screens.backup.BackupRestoreScreen
 import com.tapledger.ui.screens.categories.CategoryManagementScreen
 import com.tapledger.ui.screens.dashboard.DashboardScreen
-import com.tapledger.ui.screens.diagnostics.DataDiagnosticsScreen
 import com.tapledger.ui.screens.insights.InsightsScreen
 import com.tapledger.ui.screens.manual.ManualEntryScreen
-import com.tapledger.ui.screens.monthclose.MonthCloseScreen
 import com.tapledger.ui.screens.mpin.AppLockSettingsScreen
 import com.tapledger.ui.screens.mpin.MpinSetupScreen
 import com.tapledger.ui.screens.pending.PendingInboxScreen
@@ -42,13 +40,10 @@ sealed class Screen(val route: String) {
     object BackupRestore : Screen("backup_restore")
     object Setup : Screen("setup")
     object CategoryManagement : Screen("categories")
-    object MonthClose : Screen("month_close")
-    object DataDiagnostics : Screen("diagnostics")
     object Insights : Screen("insights")
     object Onboarding : Screen("onboarding")
     object MpinSetup : Screen("mpin_setup")
     object AppLockSettings : Screen("app_lock_settings")
-    object Loans : Screen("loans")
 }
 
 
@@ -89,11 +84,8 @@ fun TapLedgerNavGraph(
                 onNavigateToBackup = { navController.navigate(Screen.BackupRestore.route) },
                 onNavigateToSetup = { navController.navigate(Screen.Setup.route) },
                 onNavigateToCategories = { navController.navigate(Screen.CategoryManagement.route) },
-                onNavigateToMonthClose = { navController.navigate(Screen.MonthClose.route) },
-                onNavigateToDiagnostics = { navController.navigate(Screen.DataDiagnostics.route) },
                 onNavigateToInsights = { navController.navigate(Screen.Insights.route) },
-                onNavigateToAppLockSettings = { navController.navigate(Screen.AppLockSettings.route) },
-                onNavigateToLoans = { navController.navigate(Screen.Loans.route) }
+                onNavigateToAppLockSettings = { navController.navigate(Screen.AppLockSettings.route) }
             )
         }
 
@@ -126,8 +118,7 @@ fun TapLedgerNavGraph(
         }
         composable(Screen.Accounts.route) {
             AccountsScreen(
-                onNavigateBack = { navController.popBackStack() },
-                onNavigateToLoans = { navController.navigate(Screen.Loans.route) }
+                onNavigateBack = { navController.popBackStack() }
             )
         }
         composable(Screen.BackupRestore.route) {
@@ -143,16 +134,6 @@ fun TapLedgerNavGraph(
         }
         composable(Screen.CategoryManagement.route) {
             CategoryManagementScreen()
-        }
-        composable(Screen.MonthClose.route) {
-            MonthCloseScreen(
-                onNavigateBack = { navController.popBackStack() }
-            )
-        }
-        composable(Screen.DataDiagnostics.route) {
-            DataDiagnosticsScreen(
-                onNavigateBack = { navController.popBackStack() }
-            )
         }
         composable(Screen.Insights.route) {
             InsightsScreen(
@@ -197,11 +178,6 @@ fun TapLedgerNavGraph(
                 mpinManager = mpinManager,
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToSetup = { navController.navigate(Screen.MpinSetup.route) }
-            )
-        }
-        composable(Screen.Loans.route) {
-            com.tapledger.ui.screens.loans.LoanManagementScreen(
-                onNavigateBack = { navController.popBackStack() }
             )
         }
     }

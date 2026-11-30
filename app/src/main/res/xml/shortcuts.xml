@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_add_transaction"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_add"
+        android:shortcutShortLabel="@string/shortcut_add_short"
+        android:shortcutLongLabel="@string/shortcut_add_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.tapledger"
+            android:targetClass="com.tapledger.ui.MainActivity">
+            <extra android:name="start_destination" android:value="manual_entry" />
+            <extra android:name="navigate_to" android:value="manual_entry" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_view_transactions"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_receipt"
+        android:shortcutShortLabel="@string/shortcut_transactions_short"
+        android:shortcutLongLabel="@string/shortcut_transactions_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.tapledger"
+            android:targetClass="com.tapledger.ui.MainActivity">
+            <extra android:name="start_destination" android:value="transactions" />
+            <extra android:name="navigate_to" android:value="transactions" />
+        </intent>
+    </shortcut>
+</shortcuts>

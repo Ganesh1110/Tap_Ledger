@@ -137,11 +137,8 @@ fun DashboardScreen(
     onNavigateToBackup: () -> Unit,
     onNavigateToSetup: () -> Unit,
     onNavigateToCategories: () -> Unit,
-    onNavigateToMonthClose: () -> Unit,
-    onNavigateToDiagnostics: () -> Unit,
     onNavigateToInsights: () -> Unit = {},
-    onNavigateToAppLockSettings: () -> Unit = {},
-    onNavigateToLoans: () -> Unit = {}
+    onNavigateToAppLockSettings: () -> Unit = {}
 ) {
 
     val context = LocalContext.current
@@ -380,175 +377,111 @@ fun DashboardScreen(
 
                         Spacer(modifier = Modifier.height(Spacing.xs))
 
-                        // Quick-Action Modular Grid (2x2 Glass Grid)
-                        Column(
+                        // Quick-Action Modular Row (Clean 3-Tile Row)
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                            // 1. Add Entry Tile
+                            Surface(
+                                onClick = onNavigateToManualEntry,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                             ) {
-                                // 1. Pending Inbox Tile
-                                Surface(
-                                    onClick = onNavigateToPending,
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (state.pendingCount > 0) WarningAmberContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (state.pendingCount > 0) WarningAmber.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                Column(
+                                    modifier = Modifier.padding(horizontal = Spacing.xs, vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Add Entry",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        maxLines = 1
                                     )
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(34.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(if (state.pendingCount > 0) WarningAmber.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (state.pendingCount > 0) {
-                                                BadgedBox(badge = { Badge { Text("${state.pendingCount}") } }) {
-                                                    Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp), tint = WarningAmber)
-                                                }
-                                            } else {
-                                                Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.width(Spacing.xs))
-                                        Column {
-                                            Text(
-                                                text = "Pending",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp)
-                                            )
-                                            Text(
-                                                text = if (state.pendingCount > 0) "${state.pendingCount} to review" else "All caught up",
-                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
-                                }
-
-                                // 2. Add Entry Tile
-                                Surface(
-                                    onClick = onNavigateToManualEntry,
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(34.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                                        }
-                                        Spacer(modifier = Modifier.width(Spacing.xs))
-                                        Column {
-                                            Text(
-                                                text = "Add Entry",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp)
-                                            )
-                                            Text(
-                                                text = "Quick record",
-                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
                                 }
                             }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                            // 2. Categories Tile
+                            Surface(
+                                onClick = onNavigateToCategories,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                             ) {
-                                // 3. Categories Tile
-                                Surface(
-                                    onClick = onNavigateToCategories,
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                Column(
+                                    modifier = Modifier.padding(horizontal = Spacing.xs, vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f)),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(34.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(Icons.Default.Category, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
-                                        }
-                                        Spacer(modifier = Modifier.width(Spacing.xs))
-                                        Column {
-                                            Text(
-                                                text = "Categories",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp)
-                                            )
-                                            Text(
-                                                text = "Envelopes & plan",
-                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1
-                                            )
-                                        }
+                                        Icon(Icons.Default.Category, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
                                     }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Categories",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        maxLines = 1
+                                    )
                                 }
+                            }
 
-                                // 4. Close Month Tile
-                                Surface(
-                                    onClick = onNavigateToMonthClose,
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            // 3. Pending Inbox Tile
+                            Surface(
+                                onClick = onNavigateToPending,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (state.pendingCount > 0) WarningAmberContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (state.pendingCount > 0) WarningAmber.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = Spacing.xs, vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (state.pendingCount > 0) WarningAmber.copy(alpha = 0.15f) else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(34.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(Icons.Default.PointOfSale, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.secondary)
-                                        }
-                                        Spacer(modifier = Modifier.width(Spacing.xs))
-                                        Column {
-                                            Text(
-                                                text = "Close Month",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp)
-                                            )
-                                            Text(
-                                                text = "Surplus transfer",
-                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1
-                                            )
+                                        if (state.pendingCount > 0) {
+                                            BadgedBox(badge = { Badge { Text("${state.pendingCount}") } }) {
+                                                Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp), tint = WarningAmber)
+                                            }
+                                        } else {
+                                            Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.secondary)
                                         }
                                     }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = if (state.pendingCount > 0) "Pending (${state.pendingCount})" else "Pending",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (state.pendingCount > 0) WarningAmber else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                         }
@@ -793,11 +726,8 @@ fun DashboardScreen(
                 SettingsBottomSheet(
                     onDismissRequest = { showSettingsMenu = false },
                     onNavigateToSetup = onNavigateToSetup,
-                    onNavigateToLoans = onNavigateToLoans,
-                    isLoanTrackerEnabled = state.isLoanTrackerEnabled,
                     onNavigateToBackup = onNavigateToBackup,
-                    onNavigateToAppLockSettings = onNavigateToAppLockSettings,
-                    onNavigateToDiagnostics = onNavigateToDiagnostics
+                    onNavigateToAppLockSettings = onNavigateToAppLockSettings
                 )
             }
         }
