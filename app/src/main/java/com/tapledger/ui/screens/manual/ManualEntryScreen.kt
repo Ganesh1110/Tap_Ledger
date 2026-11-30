@@ -441,8 +441,40 @@ fun ManualEntryScreen(
                 }
             }
 
-            // 6. Category Selector grouped by Bucket (Bucket -> Category, wrapping flow chips)
-            if (state.selectedKind == TransactionKind.EXPENSE || state.selectedKind == TransactionKind.REFUND) {
+            // 6. Category Selector (Savings for Transfer; Full envelopes for Expense/Refund)
+            if (state.selectedKind == TransactionKind.TRANSFER) {
+                val savingsCats = state.categories.filter { it.defaultBucket == BudgetBucket.SAVINGS }
+                if (savingsCats.isNotEmpty()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "Savings Category (Optional)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Tag this transfer to an Emergency Fund or Investment envelope",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(Spacing.xs))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                        ) {
+                            savingsCats.forEach { cat ->
+                                FilterChip(
+                                    selected = state.selectedCategoryId == cat.id,
+                                    onClick = { viewModel.onCategorySelected(cat.id) },
+                                    label = { Text(cat.name) },
+                                    leadingIcon = if (state.selectedCategoryId == cat.id) {
+                                        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else null
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (state.selectedKind == TransactionKind.EXPENSE || state.selectedKind == TransactionKind.REFUND) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = "Category (Bucket Envelope)",

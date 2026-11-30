@@ -249,7 +249,7 @@ class TransactionRepository @Inject constructor(
             var outStatus = TransactionStatus.CONFIRMED
             var inStatus = TransactionStatus.CONFIRMED
 
-            if (isDestSavings) {
+            if (isDestSavings || (savingsCategoryId != null && !isSrcSavings)) {
                 if (savingsCategoryId != null) {
                     val category = categoryDao.getById(savingsCategoryId)
                     require(category?.defaultBucket == BudgetBucket.SAVINGS) {
@@ -307,7 +307,7 @@ class TransactionRepository @Inject constructor(
             )
             val inId = transactionDao.insert(inLeg)
 
-            if (isDestSavings && savingsCategoryId != null) {
+            if ((isDestSavings || savingsCategoryId != null) && savingsCategoryId != null) {
                 transactionAllocationDao.insert(
                     TransactionAllocationEntity(
                         transactionId = outId,
@@ -558,7 +558,7 @@ class TransactionRepository @Inject constructor(
             var outStatus = TransactionStatus.CONFIRMED
             var inStatus = TransactionStatus.CONFIRMED
 
-            if (isDestSavings) {
+            if (isDestSavings || (savingsCategoryId != null && !isSrcSavings)) {
                 if (savingsCategoryId != null) {
                     val category = categoryDao.getById(savingsCategoryId)
                     require(category?.defaultBucket == BudgetBucket.SAVINGS) {

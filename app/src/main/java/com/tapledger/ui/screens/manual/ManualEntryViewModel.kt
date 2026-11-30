@@ -94,8 +94,10 @@ class ManualEntryViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(destinationAccountId = accountId)
     }
 
-    fun onCategorySelected(categoryId: Long) {
-        _uiState.value = _uiState.value.copy(selectedCategoryId = categoryId)
+    fun onCategorySelected(categoryId: Long?) {
+        _uiState.value = _uiState.value.copy(
+            selectedCategoryId = if (_uiState.value.selectedCategoryId == categoryId) null else categoryId
+        )
     }
 
     fun onAmountChanged(amount: String) {
@@ -191,7 +193,8 @@ class ManualEntryViewModel @Inject constructor(
                             toAccountId = destAccountId,
                             amountPaise = amountPaise,
                             occurredAt = occurredAt,
-                            note = state.noteText.ifBlank { null }
+                            note = state.noteText.ifBlank { null },
+                            savingsCategoryId = state.selectedCategoryId
                         )
                     }
                     TransactionKind.REFUND -> {
