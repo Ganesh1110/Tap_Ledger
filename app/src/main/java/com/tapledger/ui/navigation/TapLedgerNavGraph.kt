@@ -8,9 +8,11 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.tapledger.core.security.MpinManager
 import com.tapledger.ui.screens.accounts.AccountsScreen
 import com.tapledger.ui.screens.backup.BackupRestoreScreen
@@ -30,7 +32,11 @@ import com.tapledger.ui.theme.MotionSpec
 sealed class Screen(val route: String) {
     object Dashboard : Screen("dashboard")
     object Transactions : Screen("transactions")
-    object ManualEntry : Screen("manual_entry")
+    object ManualEntry : Screen("manual_entry") {
+        fun createRoute(dateMillis: Long? = null): String {
+            return if (dateMillis != null && dateMillis > 0L) "manual_entry?dateMillis=$dateMillis" else route
+        }
+    }
     object PendingInbox : Screen("pending_inbox")
     object Accounts : Screen("accounts")
     object BackupRestore : Screen("backup_restore")
@@ -93,10 +99,21 @@ fun TapLedgerNavGraph(
 
         composable(Screen.Transactions.route) {
             TransactionsScreen(
-                onNavigateToManualEntry = { navController.navigate(Screen.ManualEntry.route) }
+                onNavigateToManualEntry = { dateMillis ->
+                    navController.navigate(Screen.ManualEntry.createRoute(dateMillis))
+                }
             )
         }
-        composable(Screen.ManualEntry.route) {
+        composable(
+            route = Screen.ManualEntry.route,
+            arguments = listOf(
+                navArgument("dateMillis") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) {
             ManualEntryScreen(
                 onNavigateBack = { navController.popBackStack() }
             )

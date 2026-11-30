@@ -1,5 +1,6 @@
 package com.tapledger.ui.screens.manual
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tapledger.core.database.entity.AccountEntity
@@ -36,13 +37,18 @@ data class ManualEntryUiState(
 
 @HiltViewModel
 class ManualEntryViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
     private val accountRepository: AccountRepository,
     private val budgetRepository: BudgetRepository,
     private val transactionRepository: TransactionRepository,
     private val merchantRepository: MerchantRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ManualEntryUiState())
+    private val initialDateMillis: Long = savedStateHandle.get<Long>("dateMillis")
+        ?: savedStateHandle.get<String>("dateMillis")?.toLongOrNull()
+        ?: DateTimeUtils.nowEpochMillis()
+
+    private val _uiState = MutableStateFlow(ManualEntryUiState(selectedDateMillis = initialDateMillis))
     val uiState: StateFlow<ManualEntryUiState> = _uiState.asStateFlow()
 
     init {

@@ -24,17 +24,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DividerDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -88,12 +86,13 @@ import com.tapledger.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
 import com.tapledger.ui.screens.transactions.components.SpendingHeatmapCard
+import com.tapledger.ui.screens.transactions.components.TransactionFilterBottomSheet
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TransactionsScreen(
     viewModel: TransactionsViewModel = hiltViewModel(),
-    onNavigateToManualEntry: () -> Unit
+    onNavigateToManualEntry: (Long?) -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
@@ -107,8 +106,7 @@ fun TransactionsScreen(
 
     var selectedTxForDetails by remember { mutableStateOf<TransactionEntity?>(null) }
     var isSearchVisible by remember { mutableStateOf(false) }
-    var showCategoryDropdown by remember { mutableStateOf(false) }
-    var showAccountDropdown by remember { mutableStateOf(false) }
+    var showFilterBottomSheet by remember { mutableStateOf(false) }
 
     // Group filtered transactions by date
     val groupedByDate = remember(state.filteredTransactions) {
@@ -149,7 +147,7 @@ fun TransactionsScreen(
                     text = { Text("Add Transaction") },
                     icon = { Icon(Icons.Default.Add, contentDescription = null) },
                     expanded = isExpandedFab,
-                    onClick = onNavigateToManualEntry,
+                    onClick = { onNavigateToManualEntry(state.selectedDateFilterEpoch) },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
@@ -195,253 +193,195 @@ fun TransactionsScreen(
                     )
                 }
 
-                // Filter Chips Row (Clear All, Month, Kind, Category, Account, Status)
-                LazyRow(
+                // Primary Filter Bar: Quick Kind Chips + Filter Sheet Button
+                val extraFiltersCount = listOfNotNull(
+                    state.selectedAccountId,
+                    state.selectedCategoryId ?: state.selectedBucket,
+                    state.selectedStatus
+                ).size
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = Spacing.xxs),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    contentPadding = PaddingValues(vertical = Spacing.xxs)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (state.isAnyFilterActive) {
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                    ) {
+                        item {
+                            FilterChip(
+                                selected = state.selectedKind == null,
+                                onClick = { viewModel.onKindSelected(null) },
+                                label = { Text("All") }
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = state.selectedKind == TransactionKind.EXPENSE,
+                                onClick = {
+                                    viewModel.onKindSelected(
+                                        if (state.selectedKind == TransactionKind.EXPENSE) null else TransactionKind.EXPENSE
+                                    )
+                                },
+                                label = { Text("Expenses") }
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = state.selectedKind == TransactionKind.INCOME,
+                                onClick = {
+                                    viewModel.onKindSelected(
+                                        if (state.selectedKind == TransactionKind.INCOME) null else TransactionKind.INCOME
+                                    )
+                                },
+                                label = { Text("Income") }
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = state.selectedKind == TransactionKind.TRANSFER,
+                                onClick = {
+                                    viewModel.onKindSelected(
+                                        if (state.selectedKind == TransactionKind.TRANSFER) null else TransactionKind.TRANSFER
+                                    )
+                                },
+                                label = { Text("Transfers") }
+                            )
+                        }
+                    }
+
+                    FilterChip(
+                        selected = extraFiltersCount > 0,
+                        onClick = { showFilterBottomSheet = true },
+                        label = {
+                            Text(if (extraFiltersCount > 0) "Filters ($extraFiltersCount)" else "Filters")
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.FilterList,
+                                contentDescription = "Open Filters",
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    )
+                }
+
+                // Active Filters Row (Removable Tags)
+                if (state.isAnyFilterActive) {
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = Spacing.xs),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         item {
                             FilterChip(
                                 selected = true,
                                 onClick = { viewModel.clearAllFilters() },
-                                label = { Text("Clear All") },
+                                label = { Text("Clear All", fontSize = 11.sp) },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = Icons.Default.Clear,
                                         contentDescription = "Clear all filters",
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(14.dp)
                                     )
                                 }
                             )
                         }
-                    }
 
-                    item {
-                        FilterChip(
-                            selected = state.isMonthFilterActive,
-                            onClick = { viewModel.toggleMonthFilter() },
-                            label = {
-                                Text(
-                                    if (state.isMonthFilterActive)
-                                        DateTimeUtils.formatMonthYear(state.selectedYear, state.selectedMonth)
-                                    else
-                                        "All Months"
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.CalendarMonth,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        )
-                    }
-
-                    // Kind Filters (Expense, Income, Transfer)
-                    item {
-                        FilterChip(
-                            selected = state.selectedKind == TransactionKind.EXPENSE,
-                            onClick = {
-                                viewModel.onKindSelected(
-                                    if (state.selectedKind == TransactionKind.EXPENSE) null else TransactionKind.EXPENSE
-                                )
-                            },
-                            label = { Text("Expenses") }
-                        )
-                    }
-                    item {
-                        FilterChip(
-                            selected = state.selectedKind == TransactionKind.INCOME,
-                            onClick = {
-                                viewModel.onKindSelected(
-                                    if (state.selectedKind == TransactionKind.INCOME) null else TransactionKind.INCOME
-                                )
-                            },
-                            label = { Text("Income") }
-                        )
-                    }
-                    item {
-                        FilterChip(
-                            selected = state.selectedKind == TransactionKind.TRANSFER,
-                            onClick = {
-                                viewModel.onKindSelected(
-                                    if (state.selectedKind == TransactionKind.TRANSFER) null else TransactionKind.TRANSFER
-                                )
-                            },
-                            label = { Text("Transfers") }
-                        )
-                    }
-
-                    // Category / Bucket Filter Dropdown Chip
-                    item {
-                        Box {
-                            val selectedCatId = state.selectedCategoryId
-                            val selectedBucket = state.selectedBucket
-                            val isCategoryOrBucketSelected = selectedCatId != null || selectedBucket != null
-                            val categoryChipLabel = when {
-                                selectedCatId != null -> state.categoriesMap[selectedCatId]?.name ?: "Category"
-                                selectedBucket != null -> selectedBucket.name.lowercase().replaceFirstChar { it.uppercase() }
-                                else -> "Category"
-                            }
-                            FilterChip(
-                                selected = isCategoryOrBucketSelected,
-                                onClick = { showCategoryDropdown = true },
-                                label = { Text(categoryChipLabel) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Category,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                trailingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowDropDown,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            )
-                            DropdownMenu(
-                                expanded = showCategoryDropdown,
-                                onDismissRequest = { showCategoryDropdown = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("All Categories") },
-                                    onClick = {
-                                        viewModel.onCategorySelected(null)
-                                        viewModel.onBucketSelected(null)
-                                        showCategoryDropdown = false
-                                    }
-                                )
-                                HorizontalDivider()
-                                Text(
-                                    text = "BUCKETS",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                                )
-                                BudgetBucket.entries.forEach { bucket ->
-                                    DropdownMenuItem(
-                                        text = { Text(bucket.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                                        onClick = {
-                                            viewModel.onBucketSelected(bucket)
-                                            showCategoryDropdown = false
-                                        }
-                                    )
-                                }
-                                if (state.categoriesMap.isNotEmpty()) {
-                                    HorizontalDivider()
-                                    Text(
-                                        text = "CATEGORIES",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                                    )
-                                    state.categoriesMap.values.sortedBy { it.name }.forEach { cat ->
-                                        DropdownMenuItem(
-                                            text = { Text(cat.name) },
-                                            onClick = {
-                                                viewModel.onCategorySelected(cat.id)
-                                                showCategoryDropdown = false
-                                            }
+                        if (!state.isMonthFilterActive) {
+                            item {
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { viewModel.toggleMonthFilter() },
+                                    label = { Text("All Months", fontSize = 11.sp) },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Return to current month",
+                                            modifier = Modifier.size(14.dp)
                                         )
                                     }
-                                }
+                                )
                             }
                         }
-                    }
 
-                    // Account Filter Dropdown Chip
-                    item {
-                        Box {
-                            val selectedAccId = state.selectedAccountId
-                            val accountChipLabel = if (selectedAccId != null) {
-                                state.accountsMap[selectedAccId]?.name ?: "Account"
-                            } else {
-                                "Account"
-                            }
-                            FilterChip(
-                                selected = selectedAccId != null,
-                                onClick = { showAccountDropdown = true },
-                                label = { Text(accountChipLabel) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.AccountBalance,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                trailingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowDropDown,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            )
-                            DropdownMenu(
-                                expanded = showAccountDropdown,
-                                onDismissRequest = { showAccountDropdown = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("All Accounts") },
-                                    onClick = {
-                                        viewModel.onAccountSelected(null)
-                                        showAccountDropdown = false
-                                    }
-                                )
-                                if (state.accountsMap.isNotEmpty()) {
-                                    HorizontalDivider()
-                                    state.accountsMap.values.sortedBy { it.name }.forEach { acc ->
-                                        DropdownMenuItem(
-                                            text = { Text(acc.name) },
-                                            onClick = {
-                                                viewModel.onAccountSelected(acc.id)
-                                                showAccountDropdown = false
-                                            }
+                        state.selectedAccountId?.let { accId ->
+                            val accName = state.accountsMap[accId]?.name ?: "Account"
+                            item {
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { viewModel.onAccountSelected(null) },
+                                    label = { Text(accName, fontSize = 11.sp) },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Clear account filter",
+                                            modifier = Modifier.size(14.dp)
                                         )
                                     }
-                                }
+                                )
                             }
                         }
-                    }
 
-                    // Status Chips
-                    item {
-                        FilterChip(
-                            selected = state.selectedStatus == TransactionStatus.PENDING,
-                            onClick = {
-                                viewModel.onStatusSelected(
-                                    if (state.selectedStatus == TransactionStatus.PENDING) null else TransactionStatus.PENDING
+                        state.selectedCategoryId?.let { catId ->
+                            val catName = state.categoriesMap[catId]?.name ?: "Category"
+                            item {
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { viewModel.onCategorySelected(null) },
+                                    label = { Text(catName, fontSize = 11.sp) },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Clear category filter",
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 )
-                            },
-                            label = { Text("Pending") }
-                        )
-                    }
-                    item {
-                        FilterChip(
-                            selected = state.selectedStatus == TransactionStatus.CATEGORIZED,
-                            onClick = {
-                                viewModel.onStatusSelected(
-                                    if (state.selectedStatus == TransactionStatus.CATEGORIZED) null else TransactionStatus.CATEGORIZED
+                            }
+                        }
+
+                        val currentBucket = state.selectedBucket
+                        if (state.selectedCategoryId == null && currentBucket != null) {
+                            val bucketName = currentBucket.name.lowercase().replaceFirstChar { it.uppercase() }
+                            item {
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { viewModel.onBucketSelected(null) },
+                                    label = { Text(bucketName, fontSize = 11.sp) },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Clear bucket filter",
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 )
-                            },
-                            label = { Text("Categorized") }
-                        )
-                    }
-                    item {
-                        FilterChip(
-                            selected = state.selectedStatus == TransactionStatus.VOIDED,
-                            onClick = {
-                                viewModel.onStatusSelected(
-                                    if (state.selectedStatus == TransactionStatus.VOIDED) null else TransactionStatus.VOIDED
+                            }
+                        }
+
+                        state.selectedStatus?.let { status ->
+                            val statusLabel = status.name.lowercase().replaceFirstChar { it.uppercase() }
+                            item {
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { viewModel.onStatusSelected(null) },
+                                    label = { Text(statusLabel, fontSize = 11.sp) },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Clear status filter",
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 )
-                            },
-                            label = { Text("Voided") }
-                        )
+                            }
+                        }
                     }
                 }
             }
@@ -475,6 +415,7 @@ fun TransactionsScreen(
                             onJumpToCurrentMonth = viewModel::jumpToCurrentMonth,
                             onSelectDay = viewModel::onSelectHeatmapDay,
                             onClearDateFilter = viewModel::clearDateFilter,
+                            onAddTransactionForDate = { epoch -> onNavigateToManualEntry(epoch) },
                             modifier = Modifier.padding(bottom = Spacing.xs)
                         )
                     }
@@ -492,7 +433,7 @@ fun TransactionsScreen(
                                     } else if (state.isMonthFilterActive) {
                                         viewModel.toggleMonthFilter()
                                     } else {
-                                        onNavigateToManualEntry()
+                                        onNavigateToManualEntry(state.selectedDateFilterEpoch)
                                     }
                                 }
                             )
@@ -619,6 +560,27 @@ fun TransactionsScreen(
                 }
             }
         }
+    }
+
+    // Filter Bottom Sheet
+    if (showFilterBottomSheet) {
+        TransactionFilterBottomSheet(
+            onDismissRequest = { showFilterBottomSheet = false },
+            accounts = state.accountsMap,
+            categories = state.categoriesMap,
+            selectedAccountId = state.selectedAccountId,
+            onAccountSelected = viewModel::onAccountSelected,
+            selectedCategoryId = state.selectedCategoryId,
+            onCategorySelected = viewModel::onCategorySelected,
+            selectedBucket = state.selectedBucket,
+            onBucketSelected = viewModel::onBucketSelected,
+            selectedStatus = state.selectedStatus,
+            onStatusSelected = viewModel::onStatusSelected,
+            onResetAll = {
+                viewModel.clearAllFilters()
+                showFilterBottomSheet = false
+            }
+        )
     }
 }
 

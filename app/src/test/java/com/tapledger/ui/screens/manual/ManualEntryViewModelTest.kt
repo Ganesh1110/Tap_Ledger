@@ -1,5 +1,6 @@
 package com.tapledger.ui.screens.manual
 
+import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
 import com.tapledger.core.database.DatabaseTransactionRunner
 import com.tapledger.core.database.dao.AccountDao
@@ -220,6 +221,22 @@ class ManualEntryViewModelTest {
         val customEpochMillis = 1700000000000L
         viewModel.onDateSelected(customEpochMillis)
         assertThat(viewModel.uiState.value.selectedDateMillis).isEqualTo(customEpochMillis)
+    }
+
+    @Test
+    fun testSavedStateHandleInitializesWithPastDate() = runTest {
+        val pastEpochMillis = 1690000000000L
+        val savedStateHandle = SavedStateHandle(mapOf("dateMillis" to pastEpochMillis))
+        val viewModel = ManualEntryViewModel(
+            savedStateHandle = savedStateHandle,
+            accountRepository = accountRepository,
+            budgetRepository = budgetRepository,
+            transactionRepository = transactionRepository,
+            merchantRepository = merchantRepository
+        )
+        advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.selectedDateMillis).isEqualTo(pastEpochMillis)
     }
 
     @Test
