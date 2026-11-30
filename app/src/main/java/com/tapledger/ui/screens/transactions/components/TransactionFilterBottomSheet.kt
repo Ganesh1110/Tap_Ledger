@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.tapledger.core.database.entity.AccountEntity
 import com.tapledger.core.database.entity.CategoryEntity
 import com.tapledger.core.model.BudgetBucket
+import com.tapledger.core.model.TransactionKind
 import com.tapledger.core.model.TransactionStatus
 import com.tapledger.ui.theme.Spacing
 
@@ -37,6 +38,8 @@ fun TransactionFilterBottomSheet(
     onDismissRequest: () -> Unit,
     accounts: Map<Long, AccountEntity>,
     categories: Map<Long, CategoryEntity>,
+    selectedKind: TransactionKind?,
+    onKindSelected: (TransactionKind?) -> Unit,
     selectedAccountId: Long?,
     onAccountSelected: (Long?) -> Unit,
     selectedCategoryId: Long?,
@@ -80,7 +83,41 @@ fun TransactionFilterBottomSheet(
                 }
             }
 
-            // 1. Account Section
+            // 1. Transaction Type Section
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(
+                    text = "Transaction Type",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                ) {
+                    FilterChip(
+                        selected = selectedKind == null,
+                        onClick = { onKindSelected(null) },
+                        label = { Text("All Types") }
+                    )
+                    listOf(
+                        TransactionKind.EXPENSE to "Expenses",
+                        TransactionKind.INCOME to "Income",
+                        TransactionKind.TRANSFER to "Transfers"
+                    ).forEach { (kind, label) ->
+                        FilterChip(
+                            selected = selectedKind == kind,
+                            onClick = {
+                                onKindSelected(if (selectedKind == kind) null else kind)
+                            },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+            }
+
+            // 2. Account Section
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(
                     text = "Account",

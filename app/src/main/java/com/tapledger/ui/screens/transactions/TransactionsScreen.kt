@@ -568,6 +568,8 @@ fun TransactionsScreen(
             onDismissRequest = { showFilterBottomSheet = false },
             accounts = state.accountsMap,
             categories = state.categoriesMap,
+            selectedKind = state.selectedKind,
+            onKindSelected = viewModel::onKindSelected,
             selectedAccountId = state.selectedAccountId,
             onAccountSelected = viewModel::onAccountSelected,
             selectedCategoryId = state.selectedCategoryId,
@@ -578,7 +580,6 @@ fun TransactionsScreen(
             onStatusSelected = viewModel::onStatusSelected,
             onResetAll = {
                 viewModel.clearAllFilters()
-                showFilterBottomSheet = false
             }
         )
     }
