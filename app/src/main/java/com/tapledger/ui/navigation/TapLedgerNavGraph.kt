@@ -46,6 +46,8 @@ sealed class Screen(val route: String) {
     object MpinSetup : Screen("mpin_setup")
     object AppLockSettings : Screen("app_lock_settings")
     object AiSettings : Screen("ai_settings")
+    object MerchantRules : Screen("merchant_rules")
+    object StatementImport : Screen("statement_import")
 }
 
 
@@ -88,7 +90,9 @@ fun TapLedgerNavGraph(
                 onNavigateToCategories = { navController.navigate(Screen.CategoryManagement.route) },
                 onNavigateToInsights = { navController.navigate(Screen.Insights.route) },
                 onNavigateToAppLockSettings = { navController.navigate(Screen.AppLockSettings.route) },
-                onNavigateToAiSettings = { navController.navigate(Screen.AiSettings.route) }
+                onNavigateToAiSettings = { navController.navigate(Screen.AiSettings.route) },
+                onNavigateToMerchantRules = { navController.navigate(Screen.MerchantRules.route) },
+                onNavigateToStatementImport = { navController.navigate(Screen.StatementImport.route) }
             )
         }
 
@@ -116,12 +120,19 @@ fun TapLedgerNavGraph(
         composable(Screen.PendingInbox.route) {
             PendingInboxScreen(
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToSetup = { navController.navigate(Screen.Setup.route) }
+                onNavigateToSetup = { navController.navigate(Screen.Setup.route) },
+                onNavigateToMerchantRules = { navController.navigate(Screen.MerchantRules.route) }
+            )
+        }
+        composable(Screen.MerchantRules.route) {
+            com.tapledger.ui.screens.rules.MerchantRulesScreen(
+                onNavigateBack = { navController.popBackStack() }
             )
         }
         composable(Screen.Accounts.route) {
             AccountsScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToStatementImport = { navController.navigate(Screen.StatementImport.route) }
             )
         }
         composable(Screen.BackupRestore.route) {
@@ -186,6 +197,16 @@ fun TapLedgerNavGraph(
         composable(Screen.AiSettings.route) {
             AiModelSettingsScreen(
                 onNavigateBack = { navController.popBackStack() }
+            )
+        }
+        composable(Screen.StatementImport.route) {
+            com.tapledger.ui.screens.statement.StatementImportScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToTransactions = {
+                    navController.navigate(Screen.Transactions.route) {
+                        popUpTo(Screen.Dashboard.route)
+                    }
+                }
             )
         }
     }

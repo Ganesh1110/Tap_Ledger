@@ -19,8 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Psychology
@@ -64,7 +66,9 @@ fun SettingsBottomSheet(
     onNavigateToSetup: () -> Unit,
     onNavigateToBackup: () -> Unit,
     onNavigateToAppLockSettings: () -> Unit,
-    onNavigateToAiSettings: () -> Unit = {}
+    onNavigateToAiSettings: () -> Unit = {},
+    onNavigateToMerchantRules: () -> Unit = {},
+    onNavigateToStatementImport: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scrollState = rememberScrollState()
@@ -76,11 +80,33 @@ fun SettingsBottomSheet(
 
     val settingItems = listOfNotNull(
         SettingItem(
+            title = "Smart Merchant Rules",
+            subtitle = "Manage learned auto-categorization rules",
+            icon = Icons.Default.Bolt,
+            iconTint = primaryColor,
+            iconBgColor = primaryColor.copy(alpha = 0.12f),
+            onClick = {
+                onDismissRequest()
+                onNavigateToMerchantRules()
+            }
+        ),
+        SettingItem(
+            title = "Bank Statement Importer",
+            subtitle = "Import offline CSV / bank statements into ledger",
+            icon = Icons.Default.Description,
+            iconTint = secondaryColor,
+            iconBgColor = secondaryColor.copy(alpha = 0.12f),
+            onClick = {
+                onDismissRequest()
+                onNavigateToStatementImport()
+            }
+        ),
+        SettingItem(
             title = "Auto-Capture & Permissions",
             subtitle = "SMS reader, notifications & background battery",
             icon = Icons.Default.NotificationsActive,
-            iconTint = primaryColor,
-            iconBgColor = primaryColor.copy(alpha = 0.12f),
+            iconTint = tertiaryColor,
+            iconBgColor = tertiaryColor.copy(alpha = 0.12f),
             onClick = onNavigateToSetup
         ),
         SettingItem(

@@ -44,6 +44,16 @@ class MerchantLearningTest {
         }
 
         override fun observeAll(): Flow<List<MerchantMapEntity>> = emptyFlow()
+
+        override suspend fun getAllSync(): List<MerchantMapEntity> = storage.values.toList()
+
+        override suspend fun deleteById(id: Long) {
+            storage.entries.removeIf { it.value.id == id }
+        }
+
+        override suspend fun deleteByMerchant(merchantNormalized: String) {
+            storage.entries.removeIf { it.value.merchantNormalized == merchantNormalized }
+        }
     }
 
     private lateinit var fakeDao: FakeMerchantMapDao

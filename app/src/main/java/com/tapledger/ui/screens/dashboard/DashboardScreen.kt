@@ -149,7 +149,9 @@ fun DashboardScreen(
     onNavigateToCategories: () -> Unit,
     onNavigateToInsights: () -> Unit = {},
     onNavigateToAppLockSettings: () -> Unit = {},
-    onNavigateToAiSettings: () -> Unit = {}
+    onNavigateToAiSettings: () -> Unit = {},
+    onNavigateToMerchantRules: () -> Unit = {},
+    onNavigateToStatementImport: () -> Unit = {}
 ) {
 
     val context = LocalContext.current
@@ -830,7 +832,9 @@ fun DashboardScreen(
                     onNavigateToSetup = onNavigateToSetup,
                     onNavigateToBackup = onNavigateToBackup,
                     onNavigateToAppLockSettings = onNavigateToAppLockSettings,
-                    onNavigateToAiSettings = onNavigateToAiSettings
+                    onNavigateToAiSettings = onNavigateToAiSettings,
+                    onNavigateToMerchantRules = onNavigateToMerchantRules,
+                    onNavigateToStatementImport = onNavigateToStatementImport
                 )
             }
 
