@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         com.tapledger.widget.TapLedgerWidgetProvider.updateAll(this)
+        com.tapledger.widget.SubscriptionsWidgetProvider.updateAll(this)
     }
 
     fun triggerTestNotification() {

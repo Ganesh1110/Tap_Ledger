@@ -74,4 +74,6 @@
     <string name="shortcut_transactions_long">View Transactions</string>
     <string name="widget_name">TapLedger Overview</string>
     <string name="widget_description">Quick add, net balance, and monthly budget progress</string>
+    <string name="widget_subscriptions_name">Upcoming Bills &amp; Dues</string>
+    <string name="widget_subscriptions_description">Countdowns for upcoming subscriptions and stealth price-hike alerts</string>
 </resources>

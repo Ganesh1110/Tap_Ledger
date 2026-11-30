@@ -12,10 +12,11 @@ import com.tapledger.core.database.dao.AccountDao
 import com.tapledger.core.database.dao.BudgetAllocationDao
 import com.tapledger.core.database.dao.BudgetPeriodDao
 import com.tapledger.core.database.dao.TransactionDao
+import com.tapledger.core.model.MoneyFormatter
 import com.tapledger.core.model.TransactionKind
 import com.tapledger.core.model.TransactionStatus
+import com.tapledger.core.security.PrivacyModeManager
 import com.tapledger.core.util.DateTimeUtils
-import com.tapledger.core.model.MoneyFormatter
 import com.tapledger.domain.calculator.AccountBalanceCalculator
 import com.tapledger.ui.MainActivity
 import com.tapledger.ui.navigation.Screen
@@ -39,12 +40,22 @@ class TapLedgerWidgetProvider : AppWidgetProvider() {
         fun transactionDao(): TransactionDao
     }
 
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == ACTION_TOGGLE_PRIVACY) {
+            PrivacyModeManager.toggle()
+            updateAll(context)
+        }
+    }
+
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
         updateWidgets(context, appWidgetManager, appWidgetIds)
     }
 
     companion object {
+        const val ACTION_TOGGLE_PRIVACY = "com.tapledger.widget.ACTION_TOGGLE_PRIVACY"
+
         fun updateAll(context: Context) {
             val appWidgetManager = AppWidgetManager.getInstance(context)
             val componentName = ComponentName(context, TapLedgerWidgetProvider::class.java)
@@ -70,7 +81,7 @@ class TapLedgerWidgetProvider : AppWidgetProvider() {
                     val budgetAllocationDao = entryPoint.budgetAllocationDao()
                     val transactionDao = entryPoint.transactionDao()
 
-                    // 1. Calculate Total Balance across active accounts using domain calculator
+                    // 1. Calculate Total Balance across active accounts
                     val allAccounts = accountDao.getAllAccountsSync().filter { it.isActive }
                     val summaries = allAccounts.map { acc ->
                         val txs = transactionDao.getBalanceTransactionsForAccount(acc.id, 0L)
@@ -102,11 +113,27 @@ class TapLedgerWidgetProvider : AppWidgetProvider() {
                     val isOverBudget = totalBudgetPaise > 0L && totalSpentPaise > totalBudgetPaise
                     val remainingPaise = totalBudgetPaise - totalSpentPaise
 
+                    // 3. Safe Daily Spend calculation
+                    val daysInMonth = today.lengthOfMonth()
+                    val daysRemaining = (daysInMonth - today.dayOfMonth + 1).coerceAtLeast(1)
+                    val safeDailyPaise = if (remainingPaise > 0L) (remainingPaise / daysRemaining.toLong()) else 0L
+
+                    val isPrivacy = PrivacyModeManager.isPrivacyMode.value
+
                     for (widgetId in appWidgetIds) {
                         val views = RemoteViews(context.packageName, R.layout.widget_tapledger)
 
-                        // Set values
-                        views.setTextViewText(R.id.tv_widget_balance_value, MoneyFormatter.formatPaiseToRupees(netWorthPaise))
+                        // Privacy Masking vs Exact Balances
+                        if (isPrivacy) {
+                            views.setTextViewText(R.id.tv_widget_balance_value, "₹ ••••••")
+                            views.setTextViewText(R.id.tv_widget_safe_value, "₹ ••••")
+                            views.setTextViewText(R.id.btn_widget_privacy, "🙈")
+                        } else {
+                            views.setTextViewText(R.id.tv_widget_balance_value, MoneyFormatter.formatPaiseToRupees(netWorthPaise))
+                            views.setTextViewText(R.id.tv_widget_safe_value, MoneyFormatter.formatPaiseToRupees(safeDailyPaise))
+                            views.setTextViewText(R.id.btn_widget_privacy, "👁")
+                        }
+
                         views.setTextViewText(R.id.tv_widget_spent_text, "Spent ${MoneyFormatter.formatPaiseToRupees(totalSpentPaise)}")
 
                         if (totalBudgetPaise > 0L) {
@@ -151,6 +178,18 @@ class TapLedgerWidgetProvider : AppWidgetProvider() {
                             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                         )
                         views.setOnClickPendingIntent(R.id.btn_widget_quick_add, addPendingIntent)
+
+                        // Intent for Privacy Toggle Button -> Broadcast to Provider
+                        val privacyIntent = Intent(context, TapLedgerWidgetProvider::class.java).apply {
+                            action = ACTION_TOGGLE_PRIVACY
+                        }
+                        val privacyPendingIntent = PendingIntent.getBroadcast(
+                            context,
+                            widgetId * 10 + 3,
+                            privacyIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        views.setOnClickPendingIntent(R.id.btn_widget_privacy, privacyPendingIntent)
 
                         appWidgetManager.updateAppWidget(widgetId, views)
                     }
