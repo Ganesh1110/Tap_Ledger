@@ -19,6 +19,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,6 +36,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.tapledger.core.security.LocalPrivacyMode
+import com.tapledger.core.security.PrivacyModeManager
 import com.tapledger.ui.components.isKeyboardVisible
 import com.tapledger.ui.screens.mpin.MpinLockScreen
 import com.tapledger.ui.screens.mpin.MpinSetupScreen
@@ -61,6 +64,7 @@ fun MainScaffold(
     val isLocked by viewModel.isAppLocked.collectAsState()
     val lockMessage by viewModel.lockMessage.collectAsState()
     val shouldShowUpgradePrompt by viewModel.shouldShowUpgradePrompt.collectAsState()
+    val isPrivacyMode by PrivacyModeManager.isPrivacyMode.collectAsState()
 
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -209,13 +213,15 @@ fun MainScaffold(
                 .fillMaxSize()
                 .padding(bottom = padding.calculateBottomPadding())
         ) {
-            TapLedgerNavGraph(
-                mpinManager = viewModel.mpinManager,
-                navController = navController,
-                startDestination = effectiveStartDestination,
-                initialDashboardScrollIndex = initialDashboardScrollIndex,
-                modifier = Modifier.fillMaxSize()
-            )
+            CompositionLocalProvider(LocalPrivacyMode provides isPrivacyMode) {
+                TapLedgerNavGraph(
+                    mpinManager = viewModel.mpinManager,
+                    navController = navController,
+                    startDestination = effectiveStartDestination,
+                    initialDashboardScrollIndex = initialDashboardScrollIndex,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
     }
 }

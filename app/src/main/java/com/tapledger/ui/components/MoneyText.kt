@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tapledger.core.model.MoneyFormatter
+import com.tapledger.core.security.LocalPrivacyMode
 import com.tapledger.ui.theme.ExpenseRed
 import com.tapledger.ui.theme.ExpenseRedDark
 import com.tapledger.ui.theme.IncomeGreen
@@ -97,6 +98,9 @@ fun MoneyText(
         fontFeatureSettings = "tnum"
     )
 
+    val isPrivacyMode = LocalPrivacyMode.current
+    val displayText = if (isPrivacyMode) "₹ ••••••" else formatted
+
     Row(
         modifier = modifier.semantics(mergeDescendants = true) {
             contentDescription = accessibilityLabel
@@ -104,7 +108,7 @@ fun MoneyText(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = formatted,
+            text = displayText,
             style = tabularStyle,
             color = resolvedColor
         )

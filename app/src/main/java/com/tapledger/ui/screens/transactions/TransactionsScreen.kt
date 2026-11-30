@@ -490,6 +490,9 @@ fun TransactionsScreen(
                                             duration = SnackbarDuration.Short
                                         )
                                     }
+                                },
+                                onRate = { tag ->
+                                    viewModel.rateTransaction(tx.id, tag)
                                 }
                             )
                         }

@@ -51,7 +51,11 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
+import com.tapledger.core.security.LocalPrivacyMode
+import com.tapledger.core.security.PrivacyModeManager
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -115,10 +119,16 @@ import com.tapledger.ui.components.SkeletonList
 import com.tapledger.ui.components.StatBlock
 import com.tapledger.ui.components.TransactionRow
 import com.tapledger.service.FinancialNotificationListenerService
+import com.tapledger.ui.screens.dashboard.components.BillSplitCard
+import com.tapledger.ui.screens.dashboard.components.CanIAffordItDialog
 import com.tapledger.ui.screens.dashboard.components.DashboardBucketRingsCard
 import com.tapledger.ui.screens.dashboard.components.DashboardHeroRingCard
-import com.tapledger.ui.screens.dashboard.components.SettingsBottomSheet
+import com.tapledger.ui.screens.dashboard.components.ImpulseSpendingCard
+import com.tapledger.ui.screens.dashboard.components.MicroLeakCard
+import com.tapledger.ui.screens.dashboard.components.PriceHikeCard
 import com.tapledger.ui.screens.dashboard.components.SafeDailySpendPill
+import com.tapledger.ui.screens.dashboard.components.SettingsBottomSheet
+import com.tapledger.ui.screens.dashboard.components.SubscriptionsCard
 import com.tapledger.ui.theme.ExpenseRed
 import com.tapledger.ui.theme.IncomeGreen
 import com.tapledger.ui.theme.IncomeGreenContainer
@@ -204,6 +214,7 @@ fun DashboardScreen(
         } else {
             var showSettingsMenu by remember { mutableStateOf(false) }
             var showReplanDialog by remember { mutableStateOf(false) }
+            var showAffordDialog by remember { mutableStateOf(false) }
             var replanIncomeInput by remember(state.actualIncomePaise) {
                 mutableStateOf(if (state.actualIncomePaise > 0L) (state.actualIncomePaise / 100L).toString() else "")
             }
@@ -269,6 +280,19 @@ fun DashboardScreen(
                             }
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                val isPrivacyMode = LocalPrivacyMode.current
+                                IconButton(
+                                    onClick = { PrivacyModeManager.toggle() },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isPrivacyMode) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = "Toggle Balance Privacy",
+                                        modifier = Modifier.size(20.dp),
+                                        tint = if (isPrivacyMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(Spacing.xxs))
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
@@ -378,7 +402,7 @@ fun DashboardScreen(
 
                         Spacer(modifier = Modifier.height(Spacing.xs))
 
-                        // Quick-Action Modular Row (Clean 3-Tile Row)
+                        // Quick-Action Modular Row (Clean 4-Tile Row)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
@@ -392,7 +416,7 @@ fun DashboardScreen(
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(horizontal = Spacing.xs, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 10.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
@@ -408,13 +432,44 @@ fun DashboardScreen(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = "Add Entry",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                                         maxLines = 1
                                     )
                                 }
                             }
 
-                            // 2. Categories Tile
+                            // 2. Afford It? Simulator Tile
+                            Surface(
+                                onClick = { showAffordDialog = true },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Afford It?",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            // 3. Categories Tile
                             Surface(
                                 onClick = onNavigateToCategories,
                                 modifier = Modifier.weight(1f),
@@ -423,7 +478,7 @@ fun DashboardScreen(
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(horizontal = Spacing.xs, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 10.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
@@ -439,13 +494,13 @@ fun DashboardScreen(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = "Categories",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                                         maxLines = 1
                                     )
                                 }
                             }
 
-                            // 3. Pending Inbox Tile
+                            // 4. Pending Inbox Tile
                             Surface(
                                 onClick = onNavigateToPending,
                                 modifier = Modifier.weight(1f),
@@ -457,7 +512,7 @@ fun DashboardScreen(
                                 )
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(horizontal = Spacing.xs, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 10.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
@@ -469,7 +524,7 @@ fun DashboardScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (state.pendingCount > 0) {
-                                            BadgedBox(badge = { Badge { Text("${state.pendingCount}") } }) {
+                                             BadgedBox(badge = { Badge { Text("${state.pendingCount}") } }) {
                                                 Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp), tint = WarningAmber)
                                             }
                                         } else {
@@ -479,7 +534,7 @@ fun DashboardScreen(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = if (state.pendingCount > 0) "Pending (${state.pendingCount})" else "Pending",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                                         color = if (state.pendingCount > 0) WarningAmber else MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1
                                     )
@@ -562,6 +617,51 @@ fun DashboardScreen(
                         bucketRingsState = state.bucketRingsState,
                         onManageCategories = onNavigateToCategories
                     )
+                }
+
+                // 3.1. Stealth Price-Hike Alerts
+                if (state.priceHikeAlerts.isNotEmpty()) {
+                    item(key = "price_hikes") {
+                        PriceHikeCard(alerts = state.priceHikeAlerts)
+                    }
+                }
+
+                // 3.2. Subscriptions & Upcoming Bills
+                if (state.upcomingSubscriptions.isNotEmpty()) {
+                    item(key = "subscriptions") {
+                        SubscriptionsCard(
+                            subscriptions = state.upcomingSubscriptions,
+                            onRecordPaid = { commitmentId, amountPaise ->
+                                viewModel.recordSubscriptionPaid(commitmentId, amountPaise)
+                            }
+                        )
+                    }
+                }
+
+                // 3.3. Bill Split & Reimbursement Tracker
+                if (state.billSplitSummary.debts.any { !it.isSettled }) {
+                    item(key = "bill_splits") {
+                        BillSplitCard(
+                            summary = state.billSplitSummary,
+                            onToggleSettled = { txId ->
+                                viewModel.toggleSplitDebtStatus(txId)
+                            }
+                        )
+                    }
+                }
+
+                // 3.4. Micro-Leak Detector (Spending Under ₹150)
+                if (state.microLeakSummary.count >= 2) {
+                    item(key = "micro_leaks") {
+                        MicroLeakCard(summary = state.microLeakSummary)
+                    }
+                }
+
+                // 3.5. Worth It vs Impulse Rating Summary
+                if (state.impulseSummary.impulseCount > 0 || state.impulseSummary.worthItCount > 0) {
+                    item(key = "impulse_spend") {
+                        ImpulseSpendingCard(summary = state.impulseSummary)
+                    }
                 }
 
                 // 4. Category Envelopes (Top 5 active envelopes preview)
@@ -661,7 +761,8 @@ fun DashboardScreen(
                     ) { tx ->
                         TransactionRow(
                             tx = tx,
-                            onClick = onNavigateToTransactions
+                            onClick = onNavigateToTransactions,
+                            onRate = { tag -> viewModel.rateTransaction(tx.id, tag) }
                         )
                     }
                 }
@@ -730,6 +831,16 @@ fun DashboardScreen(
                     onNavigateToBackup = onNavigateToBackup,
                     onNavigateToAppLockSettings = onNavigateToAppLockSettings,
                     onNavigateToAiSettings = onNavigateToAiSettings
+                )
+            }
+
+            if (showAffordDialog) {
+                CanIAffordItDialog(
+                    remainingBudgetPaise = state.safeDailySpend?.remainingBudgetPaise ?: 0L,
+                    netWorthPaise = state.netWorth?.netWorthPaise ?: 0L,
+                    daysRemainingInMonth = state.safeDailySpend?.daysRemaining ?: 1,
+                    currentSafeDailyPaise = state.safeDailySpend?.safeDailyPaise ?: 0L,
+                    onDismissRequest = { showAffordDialog = false }
                 )
             }
         }

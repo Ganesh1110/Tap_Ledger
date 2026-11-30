@@ -122,7 +122,9 @@ enum class RecurringCommitmentType {
     SIP,
     RD,
     CHIT,
-    GOLD
+    GOLD,
+    SUBSCRIPTION,
+    BILL
 }
 
 enum class CommitmentPaymentStatus {

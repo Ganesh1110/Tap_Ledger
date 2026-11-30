@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tapledger.core.database.dao.BudgetPeriodDao
 import com.tapledger.core.database.dao.TransactionAllocationDao
+import com.tapledger.core.database.dao.TransactionDao
 import com.tapledger.core.database.entity.AccountEntity
 import com.tapledger.core.database.entity.CategoryEntity
 import com.tapledger.core.database.entity.TransactionEntity
@@ -14,6 +15,7 @@ import com.tapledger.core.util.DateTimeUtils
 import com.tapledger.data.repository.AccountRepository
 import com.tapledger.data.repository.BudgetRepository
 import com.tapledger.data.repository.TransactionRepository
+import com.tapledger.domain.feature.SmartFintechFeatures
 import com.tapledger.ui.charts.builder.InsightsChartBuilder
 import com.tapledger.ui.charts.model.ChartState
 import com.tapledger.ui.charts.model.SpendingHeatmapModel
@@ -75,7 +77,8 @@ class TransactionsViewModel @Inject constructor(
     private val accountRepository: AccountRepository,
     private val budgetRepository: BudgetRepository,
     private val transactionAllocationDao: TransactionAllocationDao,
-    private val budgetPeriodDao: BudgetPeriodDao
+    private val budgetPeriodDao: BudgetPeriodDao,
+    private val transactionDao: TransactionDao? = null
 ) : ViewModel() {
 
     private val today = LocalDate.now(DateTimeUtils.IST_ZONE)
@@ -349,6 +352,15 @@ class TransactionsViewModel @Inject constructor(
     fun restoreTransaction(transactionId: Long, reason: String = "User restored") {
         viewModelScope.launch {
             transactionRepository.restoreTransaction(transactionId, reason)
+        }
+    }
+
+    fun rateTransaction(transactionId: Long, ratingTag: String) {
+        viewModelScope.launch {
+            val tx = transactionRepository.getTransactionById(transactionId) ?: return@launch
+            val updatedNotes = SmartFintechFeatures.updateImpulseRating(tx.notes, ratingTag)
+            val updated = tx.copy(notes = updatedNotes, updatedAt = DateTimeUtils.nowEpochMillis())
+            transactionDao?.update(updated)
         }
     }
 }

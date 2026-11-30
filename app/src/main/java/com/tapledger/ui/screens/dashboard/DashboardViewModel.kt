@@ -41,8 +41,15 @@ import com.tapledger.core.model.BudgetBucket
 import com.tapledger.core.model.CommitmentPaymentStatus
 import com.tapledger.core.preferences.LoanPreferences
 import com.tapledger.core.preferences.LoanPreferencesConfig
+import com.tapledger.data.backup.AutoBackupManager
 import com.tapledger.domain.calculator.SafeDailySpendCalculator
 import com.tapledger.domain.calculator.SafeDailySpendResult
+import com.tapledger.domain.feature.BillSplitSummary
+import com.tapledger.domain.feature.ImpulseSpendingSummary
+import com.tapledger.domain.feature.MicroLeakSummary
+import com.tapledger.domain.feature.PriceHikeAlert
+import com.tapledger.domain.feature.SmartFintechFeatures
+import com.tapledger.domain.feature.UpcomingSubscriptionItem
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import javax.inject.Inject
@@ -76,7 +83,14 @@ data class DashboardUiState(
     val currentPeriodId: Long? = null,
     val paceAlerts: List<CategoryPaceAlert> = emptyList(),
     val isLoanTrackerEnabled: Boolean = true,
-    val loanConfig: LoanPreferencesConfig = LoanPreferencesConfig()
+    val loanConfig: LoanPreferencesConfig = LoanPreferencesConfig(),
+    val microLeakSummary: MicroLeakSummary = MicroLeakSummary(),
+    val impulseSummary: ImpulseSpendingSummary = ImpulseSpendingSummary(),
+    val billSplitSummary: BillSplitSummary = BillSplitSummary(),
+    val upcomingSubscriptions: List<UpcomingSubscriptionItem> = emptyList(),
+    val priceHikeAlerts: List<PriceHikeAlert> = emptyList(),
+    val autoBackupCount: Int = 0,
+    val lastAutoBackupTime: Long = 0L
 )
 
 @HiltViewModel
@@ -92,7 +106,8 @@ class DashboardViewModel @Inject constructor(
     private val recurringCommitmentDao: RecurringCommitmentDao,
     private val commitmentPaymentDao: CommitmentPaymentDao,
     private val categoryDao: CategoryDao,
-    private val budgetAllocationDao: BudgetAllocationDao
+    private val budgetAllocationDao: BudgetAllocationDao,
+    private val autoBackupManager: AutoBackupManager
 ) : ViewModel() {
 
     private var selectedYear = LocalDate.now(DateTimeUtils.IST_ZONE).year
@@ -281,6 +296,31 @@ class DashboardViewModel @Inject constructor(
                     }
             }
 
+            val microLeakSummary = SmartFintechFeatures.calculateMicroLeaks(periodTxs)
+            val impulseSummary = SmartFintechFeatures.calculateImpulseSummary(periodTxs)
+            val billSplitSummary = SmartFintechFeatures.calculateBillSplitSummary(periodTxs)
+
+            val activeCommitments = recurringCommitmentDao.getAllActiveSync()
+            val todayDay = LocalDate.now(DateTimeUtils.IST_ZONE).dayOfMonth
+            val (upcomingSubs, priceHikes) = SmartFintechFeatures.calculateSubscriptionsAndHikes(
+                commitments = activeCommitments,
+                periodTransactions = periodTxs,
+                todayDayOfMonth = todayDay
+            )
+
+            val autoBackups = autoBackupManager.getAutoBackups()
+            val autoBackupCount = autoBackups.size
+            val lastAutoBackupTime = autoBackups.firstOrNull()?.timestamp ?: 0L
+
+            // Silent Auto-Backup in background (keeps 3 rolling encrypted backups)
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    autoBackupManager.triggerSilentAutoBackup(force = false)
+                } catch (e: Exception) {
+                    // Silent backup execution guard
+                }
+            }
+
             _uiState.value = DashboardUiState(
                 isLoading = false,
                 pendingCount = pendingCount,
@@ -302,7 +342,14 @@ class DashboardViewModel @Inject constructor(
                 currentPeriodId = period.id,
                 paceAlerts = paceAlerts,
                 isLoanTrackerEnabled = loanConfig.loanTrackerEnabled,
-                loanConfig = loanConfig
+                loanConfig = loanConfig,
+                microLeakSummary = microLeakSummary,
+                impulseSummary = impulseSummary,
+                billSplitSummary = billSplitSummary,
+                upcomingSubscriptions = upcomingSubs,
+                priceHikeAlerts = priceHikes,
+                autoBackupCount = autoBackupCount,
+                lastAutoBackupTime = lastAutoBackupTime
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -311,6 +358,53 @@ class DashboardViewModel @Inject constructor(
         }
     }
 }
+
+    fun toggleSplitDebtStatus(transactionId: Long) {
+        viewModelScope.launch {
+            val tx = transactionDao.getById(transactionId) ?: return@launch
+            val updated = SmartFintechFeatures.toggleSplitDebtStatus(tx)
+            transactionDao.update(updated)
+            loadDashboard(selectedYear, selectedMonth)
+        }
+    }
+
+    fun rateTransaction(transactionId: Long, ratingTag: String) {
+        viewModelScope.launch {
+            val tx = transactionDao.getById(transactionId) ?: return@launch
+            val updatedNotes = SmartFintechFeatures.updateImpulseRating(tx.notes, ratingTag)
+            val updated = tx.copy(notes = updatedNotes, updatedAt = DateTimeUtils.nowEpochMillis())
+            transactionDao.update(updated)
+            loadDashboard(selectedYear, selectedMonth)
+        }
+    }
+
+    fun recordSubscriptionPaid(commitmentId: Long, amountPaise: Long) {
+        viewModelScope.launch {
+            val commitment = recurringCommitmentDao.getById(commitmentId) ?: return@launch
+            val accounts = accountRepository.getAllAccountsSync()
+            val targetAccountId = commitment.accountId ?: accounts.firstOrNull()?.id ?: return@launch
+            val period = budgetRepository.getOrCreateBudgetPeriod(selectedYear, selectedMonth)
+
+            val now = DateTimeUtils.nowEpochMillis()
+            val tx = TransactionEntity(
+                accountId = targetAccountId,
+                kind = com.tapledger.core.model.TransactionKind.EXPENSE,
+                direction = com.tapledger.core.model.TransactionDirection.OUT,
+                amountPaise = amountPaise,
+                merchantNormalized = commitment.name,
+                merchantRaw = commitment.name,
+                status = TransactionStatus.CONFIRMED,
+                source = com.tapledger.core.model.TransactionSource.MANUAL,
+                occurredAt = now,
+                createdAt = now,
+                updatedAt = now,
+                notes = "Recurring Bill: ${commitment.name}"
+            )
+            val txId = transactionDao.insert(tx)
+            commitmentPaymentDao.markPaid(commitmentId, period.id, txId)
+            loadDashboard(selectedYear, selectedMonth)
+        }
+    }
 
     fun syncPlannedIncomeToActual(periodId: Long, actualIncomePaise: Long) {
         viewModelScope.launch {

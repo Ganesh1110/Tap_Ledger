@@ -51,6 +51,9 @@ import com.tapledger.core.database.entity.TransactionEntity
 import com.tapledger.core.util.DateTimeUtils
 import com.tapledger.core.model.TransactionKind
 import com.tapledger.core.model.TransactionStatus
+import com.tapledger.domain.feature.SmartFintechFeatures
+import com.tapledger.ui.theme.ExpenseRed
+import com.tapledger.ui.theme.IncomeGreen
 import com.tapledger.ui.theme.Spacing
 
 @Composable
@@ -63,7 +66,8 @@ fun TransactionRow(
     onClick: (() -> Unit)? = null,
     onVoid: (() -> Unit)? = null,
     onIgnore: (() -> Unit)? = null,
-    onRestore: (() -> Unit)? = null
+    onRestore: (() -> Unit)? = null,
+    onRate: ((String) -> Unit)? = null
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val isVoided = tx.status == TransactionStatus.VOIDED
@@ -225,6 +229,50 @@ fun TransactionRow(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+
+                    if (SmartFintechFeatures.isImpulse(tx)) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(ExpenseRed.copy(alpha = 0.12f))
+                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = "💔 Impulse",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                color = ExpenseRed
+                            )
+                        }
+                    } else if (SmartFintechFeatures.isWorthIt(tx)) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(IncomeGreen.copy(alpha = 0.12f))
+                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = "💚 Worth It",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                color = IncomeGreen
+                            )
+                        }
+                    }
+
+                    val split = SmartFintechFeatures.parseSplitDebt(tx)
+                    if (split != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(if (split.isSettled) IncomeGreen.copy(alpha = 0.12f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = if (split.isSettled) "👥 Settled" else "👥 Split",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                color = if (split.isSettled) IncomeGreen else MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                 }
             }
 
@@ -285,6 +333,22 @@ fun TransactionRow(
                                     onClick = {
                                         menuExpanded = false
                                         onIgnore()
+                                    }
+                                )
+                            }
+                            if (onRate != null && tx.kind != TransactionKind.INCOME && tx.kind != TransactionKind.REFUND) {
+                                DropdownMenuItem(
+                                    text = { Text("💔 Rate: Impulse Buy") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onRate("#impulse")
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("💚 Rate: Worth It") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onRate("#worthit")
                                     }
                                 )
                             }

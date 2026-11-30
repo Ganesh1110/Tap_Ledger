@@ -160,6 +160,73 @@ fun BackupRestoreScreen(
                 }
             }
 
+            // 1.5 Silent Encrypted Auto-Backup Status
+            item(key = "auto_backup_status") {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, IncomeGreen.copy(alpha = 0.4f)),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(Spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Shield,
+                                    contentDescription = null,
+                                    tint = IncomeGreen,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(Spacing.xs))
+                                Text(
+                                    text = "🛡️ Silent Auto-Backup",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Text(
+                                text = "Active",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = IncomeGreen
+                            )
+                        }
+
+                        Text(
+                            text = "TapLedger automatically saves rolling AES-256 encrypted snapshots locally on your device in the background. Up to 3 rolling versions are preserved safely.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        val latestAuto = state.autoBackups.firstOrNull()
+                        if (latestAuto != null) {
+                            Text(
+                                text = "Latest Snapshot: ${DateTimeUtils.formatDateTime(latestAuto.timestamp)} (${state.autoBackups.size} rolling backups kept)",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+
+                            OutlinedButton(
+                                onClick = { viewModel.restoreLatestAutoBackup() },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(Spacing.xs))
+                                Text("Restore Latest Auto-Snapshot", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
+
             // 2. Action Buttons (Save/Archive icon, Neutral integrity check)
             item(key = "actions") {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {

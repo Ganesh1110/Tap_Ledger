@@ -7,6 +7,8 @@ import com.tapledger.core.database.dao.AccountDao
 import com.tapledger.core.database.dao.CategoryDao
 import com.tapledger.core.database.dao.TransactionAllocationDao
 import com.tapledger.core.database.dao.TransactionDao
+import com.tapledger.data.backup.AutoBackupInfo
+import com.tapledger.data.backup.AutoBackupManager
 import com.tapledger.data.backup.BackupManager
 import com.tapledger.data.export.CsvExporter
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,6 +35,7 @@ data class BackupUiState(
     val lastBackupDate: Long? = null,
     val lastBackupSizeBytes: Long? = null,
     val availableBackups: List<BackupFileInfo> = emptyList(),
+    val autoBackups: List<AutoBackupInfo> = emptyList(),
     val integrityVerified: Boolean? = null, // null = neutral, true = passed, false = failed
     val message: String? = null,
     val isError: Boolean = false,
@@ -43,6 +46,7 @@ data class BackupUiState(
 class BackupRestoreViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val backupManager: BackupManager,
+    private val autoBackupManager: AutoBackupManager,
     val mpinManager: com.tapledger.core.security.MpinManager,
     private val transactionDao: TransactionDao,
     private val accountDao: AccountDao,
@@ -73,12 +77,35 @@ class BackupRestoreViewModel @Inject constructor(
         }.sortedByDescending { it.modifiedAt }
 
         val latest = list.firstOrNull()
+        val autoList = autoBackupManager.getAutoBackups()
         _uiState.value = _uiState.value.copy(
             availableBackups = list,
+            autoBackups = autoList,
             lastBackupPath = latest?.file?.absolutePath,
             lastBackupDate = latest?.modifiedAt,
             lastBackupSizeBytes = latest?.sizeBytes
         )
+    }
+
+    fun restoreLatestAutoBackup() {
+        _uiState.value = _uiState.value.copy(isRestoring = true, message = null)
+        viewModelScope.launch {
+            val result = autoBackupManager.restoreLatestAutoBackup()
+            if (result.isSuccess) {
+                _uiState.value = _uiState.value.copy(
+                    isRestoring = false,
+                    message = "Database safely restored from latest silent auto-backup snapshot!",
+                    isError = false
+                )
+                refreshBackupList()
+            } else {
+                _uiState.value = _uiState.value.copy(
+                    isRestoring = false,
+                    message = "Auto-backup restore failed: ${result.exceptionOrNull()?.message}",
+                    isError = true
+                )
+            }
+        }
     }
 
     fun runIntegrityCheck() {

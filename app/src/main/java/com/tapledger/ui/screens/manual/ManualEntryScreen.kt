@@ -547,6 +547,42 @@ fun ManualEntryScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            // Quick Tag Chips: Impulse, Worth It, Split Bill
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+            ) {
+                AssistChip(
+                    onClick = {
+                        val current = state.noteText
+                        if (!current.contains("#impulse")) {
+                            viewModel.onNoteChanged(if (current.isBlank()) "#impulse" else "$current #impulse")
+                        }
+                    },
+                    label = { Text("💔 Impulse", fontSize = 11.sp) }
+                )
+                AssistChip(
+                    onClick = {
+                        val current = state.noteText
+                        if (!current.contains("#worthit")) {
+                            viewModel.onNoteChanged(if (current.isBlank()) "#worthit" else "$current #worthit")
+                        }
+                    },
+                    label = { Text("💚 Worth It", fontSize = 11.sp) }
+                )
+                AssistChip(
+                    onClick = {
+                        val current = state.noteText
+                        if (!current.contains("#split")) {
+                            val splitAmount = (state.amountRupeesText.toLongOrNull() ?: 0L) / 2L
+                            val template = "#split[Friend: ₹$splitAmount] (Pending)"
+                            viewModel.onNoteChanged(if (current.isBlank()) template else "$current $template")
+                        }
+                    },
+                    label = { Text("👥 Split Bill", fontSize = 11.sp) }
+                )
+            }
+
             Spacer(modifier = Modifier.height(Spacing.xl))
         }
     }
