@@ -31,6 +31,14 @@
         android:theme="@style/Theme.TapLedger"
         tools:targetApi="35">
 
+        <!-- Optional GPU acceleration native libraries for LiteRT-LM on Android 12+ -->
+        <uses-native-library
+            android:name="libvndksupport.so"
+            android:required="false" />
+        <uses-native-library
+            android:name="libOpenCL.so"
+            android:required="false" />
+
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"

@@ -10,13 +10,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
+enum class AiBackendPreference(val label: String) {
+    AUTO("Auto (GPU + CPU fallback)"),
+    GPU("GPU"),
+    CPU("CPU")
+}
+
 data class AiPreferencesConfig(
     val isAiEnabled: Boolean = true,
     val selectedTier: AiModelTier = AiModelTier.BALANCED,
     val isModelDownloaded: Boolean = false,
     val isAutoCleanMerchantEnabled: Boolean = true,
     val isNaturalLanguageParsingEnabled: Boolean = true,
-    val customModelPath: String? = null
+    val customModelPath: String? = null,
+    val backendPreference: AiBackendPreference = AiBackendPreference.AUTO
 )
 
 @Singleton
@@ -37,6 +44,7 @@ class AiPreferences(
         private const val KEY_AUTO_CLEAN_MERCHANT = "auto_clean_merchant"
         private const val KEY_NL_PARSING = "nl_parsing"
         private const val KEY_CUSTOM_MODEL_PATH = "custom_model_path"
+        private const val KEY_BACKEND_PREFERENCE = "backend_preference"
     }
 
     private val prefs: SharedPreferences by lazy {
@@ -54,13 +62,21 @@ class AiPreferences(
         } catch (e: Exception) {
             AiModelTier.BALANCED
         }
+        val backendStr = prefs.getString(KEY_BACKEND_PREFERENCE, AiBackendPreference.AUTO.name)
+            ?: AiBackendPreference.AUTO.name
+        val backendPref = try {
+            AiBackendPreference.valueOf(backendStr)
+        } catch (_: Exception) {
+            AiBackendPreference.AUTO
+        }
         return AiPreferencesConfig(
             isAiEnabled = prefs.getBoolean(KEY_AI_ENABLED, true),
             selectedTier = tier,
             isModelDownloaded = prefs.getBoolean(KEY_MODEL_DOWNLOADED, false),
             isAutoCleanMerchantEnabled = prefs.getBoolean(KEY_AUTO_CLEAN_MERCHANT, true),
             isNaturalLanguageParsingEnabled = prefs.getBoolean(KEY_NL_PARSING, true),
-            customModelPath = prefs.getString(KEY_CUSTOM_MODEL_PATH, null)
+            customModelPath = prefs.getString(KEY_CUSTOM_MODEL_PATH, null),
+            backendPreference = backendPref
         )
     }
 
@@ -92,5 +108,10 @@ class AiPreferences(
     fun setCustomModelPath(path: String?) {
         prefs.edit().putString(KEY_CUSTOM_MODEL_PATH, path).apply()
         _configFlow.value = _configFlow.value.copy(customModelPath = path)
+    }
+
+    fun setBackendPreference(preference: AiBackendPreference) {
+        prefs.edit().putString(KEY_BACKEND_PREFERENCE, preference.name).apply()
+        _configFlow.value = _configFlow.value.copy(backendPreference = preference)
     }
 }

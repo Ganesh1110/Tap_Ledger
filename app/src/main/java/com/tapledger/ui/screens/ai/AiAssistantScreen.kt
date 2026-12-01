@@ -56,12 +56,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.tapledger.core.ai.assistant.FinancialEvidence
+import com.tapledger.core.model.MoneyFormatter
 import com.tapledger.ui.theme.Spacing
 
 private val SAMPLE_PROMPTS = listOf(
-    "Categorize Rs 450 paid to SWIGGY BANGALORE via UPI.",
-    "Parse: Dinner ₹1200 paid by HDFC card split with Rahul",
-    "Clean merchant name: UPI/CR/429182374/ZOMATO MEDIA PVT LTD"
+    "How much did I spend this month?",
+    "Which category costs me the most?",
+    "How much budget is remaining?",
+    "Compare this month with last month"
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -262,11 +265,16 @@ fun AiAssistantScreen(
                                     .background(bubbleColor, RoundedCornerShape(14.dp))
                                     .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
                             ) {
-                                Text(
-                                    text = msg.text,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = textColor
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                    msg.evidence?.let { ev ->
+                                        EvidenceSummaryStrip(ev)
+                                    }
+                                    Text(
+                                        text = msg.text,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = textColor
+                                    )
+                                }
                             }
                         }
                     }
@@ -313,6 +321,40 @@ fun AiAssistantScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EvidenceSummaryStrip(evidence: FinancialEvidence) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.xs, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = "Verified Ledger • ${evidence.periodLabel}",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = "Spent: ${MoneyFormatter.formatPaiseToRupees(evidence.totalExpensesPaise)} • Budget Left: ${MoneyFormatter.formatPaiseToRupees(evidence.remainingBudgetPaise)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            evidence.topCategories.firstOrNull()?.let { top ->
+                Text(
+                    text = "Top: ${top.name} (${MoneyFormatter.formatPaiseToRupees(top.amountPaise)})",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

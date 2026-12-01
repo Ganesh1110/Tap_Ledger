@@ -10,6 +10,7 @@ import com.tapledger.core.ai.DeviceHardwareDetector
 import com.tapledger.core.ai.DeviceHardwareProfile
 import com.tapledger.core.ai.LocalLlmEngine
 import com.tapledger.core.ai.ModelDownloadState
+import com.tapledger.core.preferences.AiBackendPreference
 import com.tapledger.core.preferences.AiPreferences
 import com.tapledger.core.preferences.AiPreferencesConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -148,6 +149,13 @@ class AiModelSettingsViewModel @Inject constructor(
 
     fun toggleNaturalLanguageParsing(enabled: Boolean) {
         aiPreferences.setNaturalLanguageParsing(enabled)
+    }
+
+    fun setBackendPreference(preference: AiBackendPreference) {
+        aiPreferences.setBackendPreference(preference)
+        viewModelScope.launch {
+            localLlmEngine.releaseEngine()
+        }
     }
 
     fun startDownload(tier: AiModelTier) {

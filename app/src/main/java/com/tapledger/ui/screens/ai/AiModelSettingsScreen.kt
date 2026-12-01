@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tapledger.core.ai.AiModelTier
+import com.tapledger.core.preferences.AiBackendPreference
 import com.tapledger.ui.theme.IncomeGreen
 import com.tapledger.ui.theme.Spacing
 
@@ -455,6 +456,36 @@ fun AiModelSettingsScreen(
                         checked = state.config.isAutoCleanMerchantEnabled,
                         onCheckedChange = { viewModel.toggleAutoCleanMerchant(it) }
                     )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        Text(
+                            text = "Execution Backend",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                        ) {
+                            AiBackendPreference.entries.forEach { pref ->
+                                val selected = state.config.backendPreference == pref
+                                androidx.compose.material3.FilterChip(
+                                    selected = selected,
+                                    onClick = { viewModel.setBackendPreference(pref) },
+                                    label = {
+                                        Text(
+                                            text = when (pref) {
+                                                AiBackendPreference.AUTO -> "Auto"
+                                                AiBackendPreference.GPU -> "GPU"
+                                                AiBackendPreference.CPU -> "CPU"
+                                            },
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

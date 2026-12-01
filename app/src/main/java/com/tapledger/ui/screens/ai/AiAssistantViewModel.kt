@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tapledger.core.ai.LocalLlmEngine
+import com.tapledger.core.ai.assistant.FinancialAssistantOrchestrator
+import com.tapledger.core.ai.assistant.FinancialEvidence
+import com.tapledger.core.preferences.AiBackendPreference
 import com.tapledger.core.preferences.AiPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -24,6 +27,7 @@ data class AiChatMessage(
     val id: String = UUID.randomUUID().toString(),
     val isUser: Boolean,
     val text: String,
+    val evidence: FinancialEvidence? = null,
     val isError: Boolean = false
 )
 
@@ -33,6 +37,7 @@ data class AiAssistantUiState(
     val modelSizeMb: Long = 0L,
     val modelPath: String? = null,
     val isModelReady: Boolean = false,
+    val backendPreference: AiBackendPreference = AiBackendPreference.AUTO,
     val backendLabel: String? = null,
     val messages: List<AiChatMessage> = emptyList(),
     val isGenerating: Boolean = false
@@ -42,7 +47,8 @@ data class AiAssistantUiState(
 class AiAssistantViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val aiPreferences: AiPreferences,
-    private val localLlmEngine: LocalLlmEngine
+    private val localLlmEngine: LocalLlmEngine,
+    private val orchestrator: FinancialAssistantOrchestrator
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AiAssistantUiState())
@@ -60,11 +66,14 @@ class AiAssistantViewModel @Inject constructor(
                         modelFileName = file?.name,
                         modelSizeMb = if (file != null) file.length() / (1024L * 1024L) else 0L,
                         modelPath = file?.absolutePath,
-                        isModelReady = file != null
+                        isModelReady = file != null,
+                        backendPreference = config.backendPreference
                     )
                 }
                 if (file != null) {
-                    launch { localLlmEngine.preloadEngine(context, file.absolutePath) }
+                    launch {
+                        localLlmEngine.preloadEngine(context, file.absolutePath, config.backendPreference)
+                    }
                 }
             }
         }
@@ -80,12 +89,13 @@ class AiAssistantViewModel @Inject constructor(
         if (prompt.isEmpty() || _uiState.value.isGenerating) return
 
         val modelPath = _uiState.value.modelPath ?: return
+        val backendPref = _uiState.value.backendPreference
         val userMsg = AiChatMessage(isUser = true, text = prompt)
         val assistantMsgId = UUID.randomUUID().toString()
         val placeholderMsg = AiChatMessage(
             id = assistantMsgId,
             isUser = false,
-            text = "Thinking on device..."
+            text = "Checking local ledger & thinking..."
         )
 
         _uiState.update {
@@ -97,7 +107,7 @@ class AiAssistantViewModel @Inject constructor(
 
         inferenceJob?.cancel()
         inferenceJob = viewModelScope.launch {
-            localLlmEngine.generateResponseStream(context, modelPath, prompt)
+            orchestrator.answer(context, modelPath, prompt, backendPref)
                 .catch { throwable ->
                     if (throwable is CancellationException) throw throwable
                     val errorText = throwable.message
@@ -106,6 +116,7 @@ class AiAssistantViewModel @Inject constructor(
                     updateAssistantMessage(
                         id = assistantMsgId,
                         text = "Inference error: $errorText",
+                        evidence = null,
                         isError = true
                     )
                 }
@@ -114,10 +125,11 @@ class AiAssistantViewModel @Inject constructor(
                         _uiState.update { it.copy(isGenerating = false) }
                     }
                 }
-                .collect { partialOrFinal ->
+                .collect { update ->
                     updateAssistantMessage(
                         id = assistantMsgId,
-                        text = partialOrFinal,
+                        text = update.explanation,
+                        evidence = update.evidence,
                         isError = false
                     )
                 }
@@ -136,11 +148,22 @@ class AiAssistantViewModel @Inject constructor(
         _uiState.update { it.copy(messages = emptyList()) }
     }
 
-    private fun updateAssistantMessage(id: String, text: String, isError: Boolean) {
+    private fun updateAssistantMessage(
+        id: String,
+        text: String,
+        evidence: FinancialEvidence?,
+        isError: Boolean
+    ) {
         _uiState.update { state ->
             state.copy(
                 messages = state.messages.map { msg ->
-                    if (msg.id == id) msg.copy(text = text, isError = isError) else msg
+                    if (msg.id == id) {
+                        msg.copy(
+                            text = text,
+                            evidence = evidence ?: msg.evidence,
+                            isError = isError
+                        )
+                    } else msg
                 },
                 isGenerating = if (isError) false else state.isGenerating
             )

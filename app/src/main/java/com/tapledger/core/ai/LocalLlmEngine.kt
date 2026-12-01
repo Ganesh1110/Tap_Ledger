@@ -8,6 +8,7 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.SamplerConfig
+import com.tapledger.core.preferences.AiBackendPreference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +73,7 @@ class LocalLlmEngine @Inject constructor() {
     private val inferenceMutex = Mutex()
     private var cachedEngine: Engine? = null
     private var cachedModelPath: String? = null
+    private var cachedBackendPref: AiBackendPreference? = null
     private var activeConversation: Conversation? = null
 
     private val _activeBackend = MutableStateFlow<String?>(null)
@@ -307,7 +309,9 @@ class LocalLlmEngine @Inject constructor() {
     fun generateResponseStream(
         context: Context,
         modelPath: String,
-        prompt: String
+        prompt: String,
+        backendPreference: AiBackendPreference = AiBackendPreference.AUTO,
+        systemInstruction: String? = null
     ): Flow<String> = flow {
         val modelFile = File(modelPath)
         require(modelFile.exists() && modelFile.length() > 1_000_000L) {
@@ -318,7 +322,12 @@ class LocalLlmEngine @Inject constructor() {
         inferenceMutex.withLock {
             closeActiveConversationLocked()
 
-            val conversation = createConversationWithRecovery(appContext, modelPath)
+            val conversation = createConversationWithRecovery(
+                appContext = appContext,
+                modelPath = modelPath,
+                backendPreference = backendPreference,
+                systemInstruction = systemInstruction
+            )
             activeConversation = conversation
             try {
                 val accumulated = StringBuilder()
@@ -338,9 +347,9 @@ class LocalLlmEngine @Inject constructor() {
         }
     }.flowOn(Dispatchers.IO)
 
-    private fun buildConversationConfig(): ConversationConfig = ConversationConfig(
+    private fun buildConversationConfig(systemInstruction: String? = null): ConversationConfig = ConversationConfig(
         systemInstruction = Contents.of(
-            "You are TapLedger's concise offline financial assistant. Answer briefly and directly."
+            systemInstruction ?: "You are TapLedger's concise offline financial assistant. Answer briefly and directly."
         ),
         samplerConfig = SamplerConfig(
             topK = 40,
@@ -351,10 +360,12 @@ class LocalLlmEngine @Inject constructor() {
 
     private suspend fun createConversationWithRecovery(
         appContext: Context,
-        modelPath: String
+        modelPath: String,
+        backendPreference: AiBackendPreference,
+        systemInstruction: String?
     ): Conversation {
-        val engine = getOrCreateEngine(appContext, modelPath, forceRecreate = false)
-        val convConfig = buildConversationConfig()
+        val engine = getOrCreateEngine(appContext, modelPath, backendPreference, forceRecreate = false)
+        val convConfig = buildConversationConfig(systemInstruction)
         return try {
             engine.createConversation(convConfig)
         } catch (e: Throwable) {
@@ -362,7 +373,7 @@ class LocalLlmEngine @Inject constructor() {
             if (msg.contains("session already exists", ignoreCase = true) ||
                 msg.contains("FAILED_PRECONDITION", ignoreCase = true)
             ) {
-                val freshEngine = getOrCreateEngine(appContext, modelPath, forceRecreate = true)
+                val freshEngine = getOrCreateEngine(appContext, modelPath, backendPreference, forceRecreate = true)
                 freshEngine.createConversation(convConfig)
             } else {
                 throw e
@@ -370,11 +381,15 @@ class LocalLlmEngine @Inject constructor() {
         }
     }
 
-    suspend fun preloadEngine(context: Context, modelPath: String) {
+    suspend fun preloadEngine(
+        context: Context,
+        modelPath: String,
+        backendPreference: AiBackendPreference = AiBackendPreference.AUTO
+    ) {
         val modelFile = File(modelPath)
         if (!modelFile.exists() || modelFile.length() <= 1_000_000L) return
         withContext(Dispatchers.IO) {
-            runCatching { getOrCreateEngine(context.applicationContext, modelPath, forceRecreate = false) }
+            runCatching { getOrCreateEngine(context.applicationContext, modelPath, backendPreference, forceRecreate = false) }
         }
     }
 
@@ -393,11 +408,16 @@ class LocalLlmEngine @Inject constructor() {
     private suspend fun getOrCreateEngine(
         appContext: Context,
         modelPath: String,
+        backendPreference: AiBackendPreference = AiBackendPreference.AUTO,
         forceRecreate: Boolean = false
     ): Engine {
         return engineMutex.withLock {
             val existing = cachedEngine
-            if (!forceRecreate && existing != null && cachedModelPath == modelPath && existing.isInitialized()) {
+            if (!forceRecreate && existing != null &&
+                cachedModelPath == modelPath &&
+                cachedBackendPref == backendPreference &&
+                existing.isInitialized()
+            ) {
                 return@withLock existing
             }
 
@@ -405,38 +425,66 @@ class LocalLlmEngine @Inject constructor() {
             runCatching { existing?.close() }
             cachedEngine = null
             cachedModelPath = null
+            cachedBackendPref = null
 
             val cacheDir = File(appContext.cacheDir, "litertlm_cache").apply { mkdirs() }.absolutePath
             val cpuThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
 
-            // Prefer GPU acceleration (like Google AI Edge Gallery) for 5x-15x faster inference,
-            // falling back to multi-threaded CPU if the device/model does not support GPU.
-            val (engine, backendLabel) = try {
-                val gpuEngine = Engine(
-                    EngineConfig(
-                        modelPath = modelPath,
-                        backend = Backend.GPU(),
-                        maxNumTokens = 512,
-                        cacheDir = cacheDir
+            val (engine, backendLabel) = when (backendPreference) {
+                AiBackendPreference.CPU -> {
+                    val cpuEngine = Engine(
+                        EngineConfig(
+                            modelPath = modelPath,
+                            backend = Backend.CPU(numOfThreads = cpuThreads),
+                            maxNumTokens = 512,
+                            cacheDir = cacheDir
+                        )
                     )
-                )
-                gpuEngine.initialize()
-                gpuEngine to "GPU"
-            } catch (_: Throwable) {
-                val cpuEngine = Engine(
-                    EngineConfig(
-                        modelPath = modelPath,
-                        backend = Backend.CPU(numOfThreads = cpuThreads),
-                        maxNumTokens = 512,
-                        cacheDir = cacheDir
+                    cpuEngine.initialize()
+                    cpuEngine to "CPU ($cpuThreads threads)"
+                }
+                AiBackendPreference.GPU -> {
+                    val gpuEngine = Engine(
+                        EngineConfig(
+                            modelPath = modelPath,
+                            backend = Backend.GPU(),
+                            maxNumTokens = 512,
+                            cacheDir = cacheDir
+                        )
                     )
-                )
-                cpuEngine.initialize()
-                cpuEngine to "CPU ($cpuThreads threads)"
+                    gpuEngine.initialize()
+                    gpuEngine to "GPU"
+                }
+                AiBackendPreference.AUTO -> {
+                    try {
+                        val gpuEngine = Engine(
+                            EngineConfig(
+                                modelPath = modelPath,
+                                backend = Backend.GPU(),
+                                maxNumTokens = 512,
+                                cacheDir = cacheDir
+                            )
+                        )
+                        gpuEngine.initialize()
+                        gpuEngine to "GPU"
+                    } catch (_: Throwable) {
+                        val cpuEngine = Engine(
+                            EngineConfig(
+                                modelPath = modelPath,
+                                backend = Backend.CPU(numOfThreads = cpuThreads),
+                                maxNumTokens = 512,
+                                cacheDir = cacheDir
+                            )
+                        )
+                        cpuEngine.initialize()
+                        cpuEngine to "CPU ($cpuThreads threads)"
+                    }
+                }
             }
 
             cachedEngine = engine
             cachedModelPath = modelPath
+            cachedBackendPref = backendPreference
             _activeBackend.value = backendLabel
             engine
         }
@@ -448,6 +496,7 @@ class LocalLlmEngine @Inject constructor() {
             runCatching { cachedEngine?.close() }
             cachedEngine = null
             cachedModelPath = null
+            cachedBackendPref = null
             _activeBackend.value = null
         }
     }
