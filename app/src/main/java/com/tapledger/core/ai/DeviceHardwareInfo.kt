@@ -59,8 +59,38 @@ data class DeviceHardwareProfile(
     val totalRamGb: Int,
     val availableStorageGb: Int,
     val cpuCores: Int,
-    val recommendedTier: AiModelTier
+    val recommendedTier: AiModelTier,
+    val isDeviceSupported: Boolean = true,
+    val recommendationReason: String = ""
 )
+
+object AdaptiveModelSelector {
+
+    /**
+     * Selects the most suitable model tier for the device based on RAM, available storage
+     * (requiring ~2x model size headroom), and CPU core count.
+     * Never auto-recommends the Pro (E2B) upgrade on constrained devices.
+     */
+    fun assess(
+        totalRamGb: Int,
+        availableStorageGb: Int,
+        cpuCores: Int
+    ): Pair<AiModelTier, Boolean> {
+        if (totalRamGb < 3 || availableStorageGb < 1) {
+            return AiModelTier.NANO to false
+        }
+        val tier = when {
+            totalRamGb >= 6 && availableStorageGb >= 4 && cpuCores >= 6 -> AiModelTier.BALANCED
+            else -> AiModelTier.NANO
+        }
+        return tier to true
+    }
+
+    fun canFitStorage(tier: AiModelTier, availableStorageGb: Int): Boolean {
+        val requiredGb = ((tier.approxDownloadSizeMb * 2L) / 1024L).coerceAtLeast(1L).toInt()
+        return availableStorageGb >= requiredGb
+    }
+}
 
 object DeviceHardwareDetector {
     fun detect(context: Context): DeviceHardwareProfile {
@@ -75,18 +105,20 @@ object DeviceHardwareDetector {
         val freeStorageGb = (freeBytes / (1024L * 1024L * 1024L)).toInt()
 
         val cores = Runtime.getRuntime().availableProcessors()
-
-        val recommended = when {
-            ramGb >= 7 -> AiModelTier.BALANCED
-            ramGb >= 5 -> AiModelTier.BALANCED
-            else -> AiModelTier.NANO
+        val (recommended, supported) = AdaptiveModelSelector.assess(ramGb, freeStorageGb, cores)
+        val reason = when {
+            !supported -> "Insufficient RAM ($ramGb GB) or free storage ($freeStorageGb GB) for on-device AI."
+            recommended == AiModelTier.BALANCED -> "Balanced (1.5B) fits your ${ramGb} GB RAM & ${freeStorageGb} GB free storage."
+            else -> "Nano (360M) recommended for fast, low-memory inference on your device."
         }
 
         return DeviceHardwareProfile(
             totalRamGb = ramGb,
             availableStorageGb = freeStorageGb,
             cpuCores = cores,
-            recommendedTier = recommended
+            recommendedTier = recommended,
+            isDeviceSupported = supported,
+            recommendationReason = reason
         )
     }
 }

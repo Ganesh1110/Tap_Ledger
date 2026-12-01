@@ -3,9 +3,9 @@ package com.tapledger.ui.screens.ai
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tapledger.core.ai.LocalLlmEngine
 import com.tapledger.core.ai.assistant.FinancialAssistantOrchestrator
 import com.tapledger.core.ai.assistant.FinancialEvidence
+import com.tapledger.core.ai.engine.LocalAIEngine
 import com.tapledger.core.preferences.AiBackendPreference
 import com.tapledger.core.preferences.AiPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -47,7 +47,7 @@ data class AiAssistantUiState(
 class AiAssistantViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val aiPreferences: AiPreferences,
-    private val localLlmEngine: LocalLlmEngine,
+    private val localAIEngine: LocalAIEngine,
     private val orchestrator: FinancialAssistantOrchestrator
 ) : ViewModel() {
 
@@ -73,7 +73,7 @@ class AiAssistantViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            localLlmEngine.activeBackend.collect { backend ->
+            localAIEngine.activeBackend.collect { backend ->
                 _uiState.update { it.copy(backendLabel = backend) }
             }
         }
@@ -132,7 +132,7 @@ class AiAssistantViewModel @Inject constructor(
     }
 
     fun cancelGeneration() {
-        localLlmEngine.cancelActiveInference()
+        localAIEngine.cancel()
         inferenceJob?.cancel()
         inferenceJob = null
         _uiState.update { it.copy(isGenerating = false) }

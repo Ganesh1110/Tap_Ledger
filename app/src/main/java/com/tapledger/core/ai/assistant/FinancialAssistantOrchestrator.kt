@@ -1,7 +1,7 @@
 package com.tapledger.core.ai.assistant
 
 import android.content.Context
-import com.tapledger.core.ai.LocalLlmEngine
+import com.tapledger.core.ai.engine.LocalAIEngine
 import com.tapledger.core.preferences.AiBackendPreference
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -11,7 +11,7 @@ import javax.inject.Singleton
 @Singleton
 class FinancialAssistantOrchestrator @Inject constructor(
     private val financialContextBuilder: FinancialContextBuilder,
-    private val localLlmEngine: LocalLlmEngine
+    private val localAIEngine: LocalAIEngine
 ) {
 
     fun answer(
@@ -50,7 +50,7 @@ class FinancialAssistantOrchestrator @Inject constructor(
             "You are TapLedger's concise offline financial assistant. Answer briefly and directly."
         }
 
-        localLlmEngine.generateResponseStream(
+        localAIEngine.generate(
             context = context,
             modelPath = modelPath,
             prompt = prompt,
