@@ -163,56 +163,6 @@ class AiModelSettingsViewModel @Inject constructor(
         localLlmEngine.startDownload(context, tier)
     }
 
-    fun runInferenceTest(prompt: String) {
-        val modelPath = _uiState.value.config.customModelPath
-        if (modelPath.isNullOrBlank() || !File(modelPath).exists()) {
-            _uiState.update {
-                it.copy(inferenceOutput = "No local .litertlm model file found. Download or import one first.")
-            }
-            return
-        }
-        if (_uiState.value.isRunningInference) return
-
-        inferenceJob?.cancel()
-        inferenceJob = viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isRunningInference = true,
-                    inferenceOutput = "Loading model into RAM (first run may take 10–30s)..."
-                )
-            }
-            localLlmEngine.generateResponseStream(context, modelPath, prompt)
-                .catch { throwable ->
-                    if (throwable is CancellationException) throw throwable
-                    _uiState.update {
-                        it.copy(
-                            isRunningInference = false,
-                            inferenceOutput = "Inference error: ${throwable.message ?: throwable::class.simpleName ?: "Unsupported model file or insufficient RAM"}"
-                        )
-                    }
-                }
-                .onCompletion { cause ->
-                    if (cause == null || cause is CancellationException) {
-                        _uiState.update { it.copy(isRunningInference = false) }
-                    }
-                }
-                .collect { partialOrFinal ->
-                    _uiState.update { it.copy(inferenceOutput = partialOrFinal) }
-                }
-        }
-    }
-
-    fun cancelInference() {
-        inferenceJob?.cancel()
-        inferenceJob = null
-        _uiState.update {
-            it.copy(
-                isRunningInference = false,
-                inferenceOutput = it.inferenceOutput ?: "Inference cancelled."
-            )
-        }
-    }
-
     fun importLocalModel(uri: Uri, tier: AiModelTier) {
         if (_uiState.value.isDownloading) return
 
@@ -222,12 +172,12 @@ class AiModelSettingsViewModel @Inject constructor(
                 it.copy(
                     isDownloading = true,
                     downloadProgressPercent = 25,
-                    statusMessage = "Importing local model file into private storage..."
+                    statusMessage = "Importing local GGUF model file into private storage..."
                 )
             }
             try {
                 val importedFile = withContext(Dispatchers.IO) {
-                    val fileName = resolveFileName(uri) ?: "${tier.name.lowercase()}_model.litertlm"
+                    val fileName = resolveFileName(uri) ?: "${tier.name.lowercase()}_model.gguf"
                     val modelsDir = File(context.filesDir, "ai_models").apply { mkdirs() }
                     val targetFile = File(modelsDir, fileName)
                     context.contentResolver.openInputStream(uri)?.use { input ->

@@ -82,4 +82,8 @@
     <string name="widget_bucket_rings_description">Live Needs, Wants, and Savings rings with remaining budget per bucket</string>
     <string name="widget_cc_due_name">Credit Card Due</string>
     <string name="widget_cc_due_description">Outstanding balance, due date countdown, and one-tap Pay Now</string>
+    <string name="widget_safe_to_spend_name">Safe to Spend</string>
+    <string name="widget_safe_to_spend_description">Daily spending allowance remaining today and monthly budget left</string>
+    <string name="widget_month_progress_name">Month Progress</string>
+    <string name="widget_month_progress_description">Month-to-date spending vs. budget progress bar</string>
 </resources>

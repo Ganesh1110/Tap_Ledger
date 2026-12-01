@@ -43,12 +43,14 @@ class TapLedgerWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == ACTION_TOGGLE_PRIVACY) {
-            PrivacyModeManager.toggle()
+            PrivacyModeManager.toggle(context)
             updateAll(context)
             SubscriptionsWidgetProvider.updateAll(context)
             PendingInboxWidgetProvider.updateAll(context)
             BucketRingsWidgetProvider.updateAll(context)
             CreditCardDueWidgetProvider.updateAll(context)
+            SafeToSpendWidgetProvider.updateAll(context)
+            MonthProgressWidgetProvider.updateAll(context)
         }
     }
 
@@ -122,7 +124,7 @@ class TapLedgerWidgetProvider : AppWidgetProvider() {
                     val daysRemaining = (daysInMonth - today.dayOfMonth + 1).coerceAtLeast(1)
                     val safeDailyPaise = if (remainingPaise > 0L) (remainingPaise / daysRemaining.toLong()) else 0L
 
-                    val isPrivacy = PrivacyModeManager.isPrivacyMode.value
+                    val isPrivacy = PrivacyModeManager.isEnabled(context)
 
                     for (widgetId in appWidgetIds) {
                         val views = RemoteViews(context.packageName, R.layout.widget_tapledger)

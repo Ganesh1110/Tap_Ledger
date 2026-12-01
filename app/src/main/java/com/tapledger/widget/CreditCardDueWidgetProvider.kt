@@ -87,7 +87,7 @@ class CreditCardDueWidgetProvider : AppWidgetProvider() {
 
                     val today = LocalDate.now(DateTimeUtils.IST_ZONE)
                     val primaryCard = CreditCardDueCalculator.selectPrimaryCard(cardPairs, today)
-                    val isPrivacy = PrivacyModeManager.isPrivacyMode.value
+                    val isPrivacy = PrivacyModeManager.isEnabled(context)
                     val preferredPayApp = savingsGuidePreferences.getConfig().preferredPayApp
 
                     for (widgetId in appWidgetIds) {

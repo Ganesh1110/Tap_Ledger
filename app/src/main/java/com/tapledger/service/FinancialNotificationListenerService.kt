@@ -218,6 +218,8 @@ class FinancialNotificationListenerService : NotificationListenerService() {
                     com.tapledger.widget.TapLedgerWidgetProvider.updateAll(this@FinancialNotificationListenerService)
                     com.tapledger.widget.BucketRingsWidgetProvider.updateAll(this@FinancialNotificationListenerService)
                     com.tapledger.widget.CreditCardDueWidgetProvider.updateAll(this@FinancialNotificationListenerService)
+                    com.tapledger.widget.SafeToSpendWidgetProvider.updateAll(this@FinancialNotificationListenerService)
+                    com.tapledger.widget.MonthProgressWidgetProvider.updateAll(this@FinancialNotificationListenerService)
                 }
             } catch (e: Exception) {
                 Log.e("TapLedgerListener", "Error processing notification event", e)

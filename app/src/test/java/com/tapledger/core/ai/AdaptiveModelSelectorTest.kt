@@ -1,10 +1,6 @@
 package com.tapledger.core.ai
 
 import com.google.common.truth.Truth.assertThat
-import com.tapledger.core.ai.engine.AiRuntimeType
-import com.tapledger.core.ai.engine.LiteRtModelEngine
-import com.tapledger.core.ai.engine.LlamaCppModelEngine
-import com.tapledger.core.ai.engine.RoutingLocalAIEngine
 import org.junit.Test
 
 class AdaptiveModelSelectorTest {
@@ -40,15 +36,5 @@ class AdaptiveModelSelectorTest {
         )
         assertThat(supported).isTrue()
         assertThat(tier).isEqualTo(AiModelTier.BALANCED)
-    }
-
-    @Test
-    fun router_resolvesLitertlmVsGgufRuntime() {
-        val router = RoutingLocalAIEngine(
-            liteRtModelEngine = LiteRtModelEngine(LocalLlmEngine()),
-            llamaCppModelEngine = LlamaCppModelEngine()
-        )
-        assertThat(router.resolveRuntime("/models/qwen.litertlm")).isEqualTo(AiRuntimeType.LITERT_LM)
-        assertThat(router.resolveRuntime("/models/qwen-q4.gguf")).isEqualTo(AiRuntimeType.LLAMA_CPP)
     }
 }

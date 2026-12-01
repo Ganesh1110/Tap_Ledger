@@ -6,37 +6,37 @@ import org.junit.Test
 class LocalLlmEngineTest {
 
     @Test
-    fun selectBestLitertlmCandidate_prefersExactSuggestedFile() {
+    fun selectBestGgufCandidate_prefersExactSuggestedFile() {
         val candidates = listOf(
-            "Qwen2.5-1.5B-Instruct_fp16.litertlm",
-            "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm"
+            "qwen2.5-1.5b-instruct-fp16.gguf",
+            "qwen2.5-1.5b-instruct-q4_k_m.gguf"
         )
-        val chosen = LocalLlmEngine.selectBestLitertlmCandidate(
+        val chosen = LocalLlmEngine.selectBestGgufCandidate(
             candidates = candidates,
-            suggestedFileName = "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm"
+            suggestedFileName = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
         )
-        assertThat(chosen).isEqualTo("Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm")
+        assertThat(chosen).isEqualTo("qwen2.5-1.5b-instruct-q4_k_m.gguf")
     }
 
     @Test
-    fun selectBestLitertlmCandidate_prefersQuantizedOverFullPrecision() {
+    fun selectBestGgufCandidate_prefersQuantizedOverFullPrecision() {
         val candidates = listOf(
-            "gemma-4-E2B-it-f16.litertlm",
-            "gemma-4-E2B-it-int4.litertlm"
+            "qwen2.5-3b-instruct-fp16.gguf",
+            "qwen2.5-3b-instruct-q4_k_m.gguf"
         )
-        val chosen = LocalLlmEngine.selectBestLitertlmCandidate(
+        val chosen = LocalLlmEngine.selectBestGgufCandidate(
             candidates = candidates,
-            suggestedFileName = "gemma-4-E2B-it.litertlm"
+            suggestedFileName = "qwen2.5-3b-instruct.gguf"
         )
-        assertThat(chosen).isEqualTo("gemma-4-E2B-it-int4.litertlm")
+        assertThat(chosen).isEqualTo("qwen2.5-3b-instruct-q4_k_m.gguf")
     }
 
     @Test
-    fun selectBestLitertlmCandidate_fallsBackToSuggestedWhenEmpty() {
-        val chosen = LocalLlmEngine.selectBestLitertlmCandidate(
+    fun selectBestGgufCandidate_fallsBackToSuggestedWhenEmpty() {
+        val chosen = LocalLlmEngine.selectBestGgufCandidate(
             candidates = emptyList(),
-            suggestedFileName = "SmolLM2-360M-Instruct.litertlm"
+            suggestedFileName = "smollm2-360m-instruct-q8_0.gguf"
         )
-        assertThat(chosen).isEqualTo("SmolLM2-360M-Instruct.litertlm")
+        assertThat(chosen).isEqualTo("smollm2-360m-instruct-q8_0.gguf")
     }
 }

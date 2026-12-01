@@ -83,7 +83,7 @@ class SubscriptionsWidgetProvider : AppWidgetProvider() {
                     val totalUnpaidPaise = unpaid.sumOf { it.amountPaise }
                     val hikeMap = hikes.associateBy { it.commitmentName.lowercase() }
 
-                    val isPrivacy = com.tapledger.core.security.PrivacyModeManager.isPrivacyMode.value
+                    val isPrivacy = com.tapledger.core.security.PrivacyModeManager.isEnabled(context)
 
                     for (widgetId in appWidgetIds) {
                         val views = RemoteViews(context.packageName, R.layout.widget_subscriptions)

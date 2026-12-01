@@ -19,39 +19,39 @@ enum class AiModelTier(
 ) {
     NANO(
         title = "Nano",
-        modelName = "SmolLM2 360M Instruct (.litertlm)",
-        parameterCount = "360M params (INT8)",
-        approxDownloadSizeMb = 360,
+        modelName = "SmolLM2 360M Instruct (.gguf)",
+        parameterCount = "360M params (Q8_0)",
+        approxDownloadSizeMb = 386,
         minRamGb = 3,
-        description = "Instant on-device transaction parsing and merchant cleanup with ultra-low battery usage.",
-        recommendedBadge = "Budget & Compact (3-4 GB RAM)",
-        hfRepoId = "litert-community/SmolLM2-360M-Instruct",
-        downloadUrl = "https://huggingface.co/litert-community/SmolLM2-360M-Instruct/tree/main",
-        suggestedFileName = "SmolLM2_360M_instruct.litertlm"
+        description = "Ultra-fast on-device inference for budget devices and low battery usage.",
+        recommendedBadge = "Compact & Fast (3-5 GB RAM)",
+        hfRepoId = "HuggingFaceTB/SmolLM2-360M-Instruct-GGUF",
+        downloadUrl = "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/tree/main",
+        suggestedFileName = "smollm2-360m-instruct-q8_0.gguf"
     ),
     BALANCED(
         title = "Balanced",
-        modelName = "Qwen 2.5 1.5B Instruct (.litertlm)",
-        parameterCount = "1.5B params (Q8)",
-        approxDownloadSizeMb = 1550,
+        modelName = "Qwen 2.5 1.5B Instruct (.gguf)",
+        parameterCount = "1.5B params (Q4_K_M)",
+        approxDownloadSizeMb = 986,
         minRamGb = 6,
-        description = "Natural language conversation, complex bill split parsing, and smart auto-categorization.",
-        recommendedBadge = "Recommended for most devices (6-8 GB RAM)",
-        hfRepoId = "litert-community/Qwen2.5-1.5B-Instruct",
-        downloadUrl = "https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct/tree/main",
-        suggestedFileName = "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm"
+        description = "Fast 4-bit quantized assistant for spending analysis, budgeting, and Q&A.",
+        recommendedBadge = "Recommended for most devices (6+ GB RAM)",
+        hfRepoId = "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+        downloadUrl = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/tree/main",
+        suggestedFileName = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
     ),
     PRO(
         title = "Pro",
-        modelName = "Gemma 4 E2B IT (.litertlm)",
-        parameterCount = "2B Effective (INT2/4/8)",
-        approxDownloadSizeMb = 1900,
+        modelName = "Qwen 2.5 3B Instruct (.gguf)",
+        parameterCount = "3B params (Q4_K_M)",
+        approxDownloadSizeMb = 1930,
         minRamGb = 8,
-        description = "Google's Gemma 4 mobile model for deep financial insights, cashflow reasoning, and budgeting.",
+        description = "Higher-capacity 3B model for deeper cashflow reasoning on flagship phones.",
         recommendedBadge = "Flagship Devices (8+ GB RAM)",
-        hfRepoId = "litert-community/gemma-4-E2B-it-litert-lm",
-        downloadUrl = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/tree/main",
-        suggestedFileName = "gemma-4-E2B-it.litertlm"
+        hfRepoId = "Qwen/Qwen2.5-3B-Instruct-GGUF",
+        downloadUrl = "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/tree/main",
+        suggestedFileName = "qwen2.5-3b-instruct-q4_k_m.gguf"
     )
 }
 
@@ -67,9 +67,8 @@ data class DeviceHardwareProfile(
 object AdaptiveModelSelector {
 
     /**
-     * Selects the most suitable model tier for the device based on RAM, available storage
-     * (requiring ~2x model size headroom), and CPU core count.
-     * Never auto-recommends the Pro (E2B) upgrade on constrained devices.
+     * Selects the most suitable GGUF model tier for the device based on RAM,
+     * available storage (~2x model size headroom), and CPU core count.
      */
     fun assess(
         totalRamGb: Int,
@@ -80,7 +79,7 @@ object AdaptiveModelSelector {
             return AiModelTier.NANO to false
         }
         val tier = when {
-            totalRamGb >= 6 && availableStorageGb >= 4 && cpuCores >= 6 -> AiModelTier.BALANCED
+            totalRamGb >= 6 && availableStorageGb >= 3 && cpuCores >= 6 -> AiModelTier.BALANCED
             else -> AiModelTier.NANO
         }
         return tier to true
@@ -108,8 +107,8 @@ object DeviceHardwareDetector {
         val (recommended, supported) = AdaptiveModelSelector.assess(ramGb, freeStorageGb, cores)
         val reason = when {
             !supported -> "Insufficient RAM ($ramGb GB) or free storage ($freeStorageGb GB) for on-device AI."
-            recommended == AiModelTier.BALANCED -> "Balanced (1.5B) fits your ${ramGb} GB RAM & ${freeStorageGb} GB free storage."
-            else -> "Nano (360M) recommended for fast, low-memory inference on your device."
+            recommended == AiModelTier.BALANCED -> "Balanced (Qwen 2.5 1.5B Q4_K_M) fits your ${ramGb} GB RAM & ${freeStorageGb} GB free storage."
+            else -> "Nano (SmolLM2 360M Q8_0) recommended for fast, low-memory inference on your device."
         }
 
         return DeviceHardwareProfile(

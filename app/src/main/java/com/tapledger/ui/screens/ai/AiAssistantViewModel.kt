@@ -83,14 +83,14 @@ class AiAssistantViewModel @Inject constructor(
         val prompt = rawPrompt.trim()
         if (prompt.isEmpty() || _uiState.value.isGenerating) return
 
-        val modelPath = _uiState.value.modelPath ?: return
+        val modelPath = _uiState.value.modelPath
         val backendPref = _uiState.value.backendPreference
         val userMsg = AiChatMessage(isUser = true, text = prompt)
         val assistantMsgId = UUID.randomUUID().toString()
         val placeholderMsg = AiChatMessage(
             id = assistantMsgId,
             isUser = false,
-            text = "Checking local ledger & thinking..."
+            text = if (modelPath != null) "Checking local ledger & thinking..." else "Checking local ledger..."
         )
 
         _uiState.update {

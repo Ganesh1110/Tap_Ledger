@@ -1,7 +1,7 @@
 package com.tapledger.di
 
+import com.tapledger.core.ai.engine.LlamaCppModelEngine
 import com.tapledger.core.ai.engine.LocalAIEngine
-import com.tapledger.core.ai.engine.RoutingLocalAIEngine
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -14,5 +14,5 @@ abstract class AiModule {
 
     @Binds
     @Singleton
-    abstract fun bindLocalAIEngine(impl: RoutingLocalAIEngine): LocalAIEngine
+    abstract fun bindLocalAIEngine(impl: LlamaCppModelEngine): LocalAIEngine
 }

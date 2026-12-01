@@ -10,6 +10,7 @@ import dagger.hilt.android.HiltAndroidApp
 class TapLedgerApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        com.tapledger.core.security.PrivacyModeManager.init(this)
         NotificationListenerLivenessWorker.enqueuePeriodicCheck(this)
         WorkManager.getInstance(this).cancelUniqueWork(SavingsGuideWorker.WORK_NAME)
     }

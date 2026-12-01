@@ -1,6 +1,5 @@
 package com.tapledger.core.ai.assistant
 
-import com.google.gson.JsonParser
 import java.util.Locale
 
 object FinancialIntentClassifier {
@@ -24,9 +23,9 @@ object FinancialIntentClassifier {
         val intent = when {
             q.contains("compare") || q.contains("vs last month") || q.contains("versus last month") ->
                 FinancialIntentType.PERIOD_COMPARISON
-            q.contains("budget") || q.contains("remaining") || q.contains("left to spend") || q.contains("limit") ->
+            q.contains("budget") || q.contains("remaining") || q.contains("left to spend") || q.contains("limit") || q.contains("on track") ->
                 FinancialIntentType.BUDGET_STATUS
-            q.contains("which category") || q.contains("top categor") || q.contains("most on") || q.contains("highest spend") || q.contains("biggest expense") ->
+            q.contains("which category") || q.contains("top categor") || q.contains("most on") || q.contains("highest spend") || q.contains("biggest expense") || q.contains("most of my money") ->
                 FinancialIntentType.CATEGORY_ANALYSIS
             q.contains("summarize") || q.contains("summary") || q.contains("habits") || q.contains("overview") ->
                 FinancialIntentType.FINANCIAL_SUMMARY
@@ -46,33 +45,35 @@ object FinancialIntentClassifier {
 
     /**
      * Validates structured JSON returned by an LLM against the strict allowlist.
-     * Never executes arbitrary SQL or unrecognized intents.
+     * Uses pure Kotlin parsing so it has zero external JSON library dependencies.
      */
     fun validateIntentJson(rawJson: String): ParsedFinancialIntent? {
-        return try {
-            val obj = JsonParser.parseString(rawJson).asJsonObject
-            val intentName = obj.get("intent")?.takeIf { !it.isJsonNull }?.asString?.uppercase(Locale.ENGLISH)
-                ?: return null
-            val intent = runCatching { FinancialIntentType.valueOf(intentName) }.getOrNull()
-                ?.takeIf { it in ALLOWED_INTENTS } ?: return null
+        val trimmed = rawJson.trim()
+        if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return null
 
-            val periodObj = obj.getAsJsonObject("period")
-            val offset = (periodObj?.get("offset")?.takeIf { !it.isJsonNull }?.asInt ?: 0).coerceIn(-12, 0)
-            val category = obj.get("category")?.takeIf { !it.isJsonNull }?.asString?.trim()?.takeIf {
-                it.isNotEmpty() && !it.equals("null", ignoreCase = true)
-            }?.take(40)
-            val requiresData = obj.get("requiresFinancialData")?.takeIf { !it.isJsonNull }?.asBoolean
-                ?: (intent != FinancialIntentType.GENERAL)
+        val intentName = Regex(""""intent"\s*:\s*"([A-Za-z_]+)"""").find(trimmed)
+            ?.groupValues?.getOrNull(1)?.uppercase(Locale.ENGLISH) ?: return null
+        val intent = runCatching { FinancialIntentType.valueOf(intentName) }.getOrNull()
+            ?.takeIf { it in ALLOWED_INTENTS } ?: return null
 
-            ParsedFinancialIntent(
-                intent = intent,
-                monthOffset = offset,
-                categoryHint = category,
-                requiresFinancialData = requiresData
-            )
-        } catch (_: Exception) {
-            null
-        }
+        val offset = Regex(""""offset"\s*:\s*(-?\d+)""").find(trimmed)
+            ?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceIn(-12, 0) ?: 0
+
+        val category = Regex(""""category"\s*:\s*"([^"]*)"""").find(trimmed)
+            ?.groupValues?.getOrNull(1)?.trim()
+            ?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+            ?.take(40)
+
+        val requiresData = Regex(""""requiresFinancialData"\s*:\s*(true|false)""").find(trimmed)
+            ?.groupValues?.getOrNull(1)?.toBooleanStrictOrNull()
+            ?: (intent != FinancialIntentType.GENERAL)
+
+        return ParsedFinancialIntent(
+            intent = intent,
+            monthOffset = offset,
+            categoryHint = category,
+            requiresFinancialData = requiresData
+        )
     }
 
     private fun extractCategoryHint(q: String): String? {

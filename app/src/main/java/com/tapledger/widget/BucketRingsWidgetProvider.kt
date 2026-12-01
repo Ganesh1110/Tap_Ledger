@@ -89,7 +89,7 @@ class BucketRingsWidgetProvider : AppWidgetProvider() {
                     )
                     val today = LocalDate.now(DateTimeUtils.IST_ZONE)
                     val period = entryPoint.budgetPeriodDao().getByYearMonth(today.year, today.monthValue)
-                    val isPrivacy = PrivacyModeManager.isPrivacyMode.value
+                    val isPrivacy = PrivacyModeManager.isEnabled(context)
                     val monthLabel = DateTimeUtils.formatMonthYear(today.year, today.monthValue)
 
                     val ringsModel = if (period != null) {

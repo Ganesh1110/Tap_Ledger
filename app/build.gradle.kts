@@ -22,6 +22,22 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+        externalNativeBuild {
+            cmake {
+                cppFlags += "-O3"
+                arguments += listOf("-DANDROID_STL=c++_shared")
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     signingConfigs {
@@ -140,9 +156,6 @@ dependencies {
 
     // Offline PDF Statement Parsing
     implementation(libs.pdfbox.android)
-
-    // On-Device LLM Inference (LiteRT-LM for Gemma 4 / Qwen / SmolLM2 .litertlm)
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.9.0")
 
     // Unit Testing
     testImplementation(libs.junit)

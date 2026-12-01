@@ -61,10 +61,10 @@ import com.tapledger.core.model.MoneyFormatter
 import com.tapledger.ui.theme.Spacing
 
 private val SAMPLE_PROMPTS = listOf(
-    "How much did I spend this month?",
-    "Which category costs me the most?",
-    "How much budget is remaining?",
-    "Compare this month with last month"
+    "Where did most of my money go?",
+    "Am I on track this month?",
+    "Compare with last month",
+    "How much did I spend this month?"
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -136,7 +136,7 @@ fun AiAssistantScreen(
                             text = if (state.isModelReady) {
                                 "${state.tierTitle} • ${state.modelFileName}"
                             } else {
-                                "No local model loaded"
+                                "Instant Ledger Mode (No LLM)"
                             },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
@@ -147,7 +147,7 @@ fun AiAssistantScreen(
                                 val backend = state.backendLabel?.let { " • $it" } ?: ""
                                 "${state.modelSizeMb} MB$backend • Offline"
                             } else {
-                                "Download or import a .litertlm model to start"
+                                "Deterministic ledger Q&A active • Add .gguf for LLM commentary"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -167,7 +167,7 @@ fun AiAssistantScreen(
                 )
             }
 
-            if (!state.isModelReady) {
+            if (false) {
                 // Empty state when no model is configured yet
                 Box(
                     modifier = Modifier
@@ -198,7 +198,7 @@ fun AiAssistantScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Set up a compact LiteRT-LM model (Nano, Balanced, or Pro) in AI Settings to run prompts, parse entries, and categorize spending offline.",
+                                text = "Set up a compact GGUF model (Nano, Balanced, or Pro) in AI Settings to run prompts, parse entries, and categorize spending offline with llama.cpp.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

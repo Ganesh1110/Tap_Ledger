@@ -340,7 +340,7 @@ fun AiModelSettingsScreen(
                                         ) {
                                             Icon(Icons.Default.Storage, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Load .litertlm", fontSize = 12.sp)
+                                            Text("Load .gguf", fontSize = 12.sp)
                                         }
                                         OutlinedButton(
                                             onClick = { viewModel.deleteModel() },
@@ -371,7 +371,7 @@ fun AiModelSettingsScreen(
                                     ) {
                                         Icon(Icons.Default.Storage, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(Spacing.xs))
-                                        Text("Import Local .litertlm File")
+                                        Text("Import Local .gguf File")
                                     }
                                 }
                             }

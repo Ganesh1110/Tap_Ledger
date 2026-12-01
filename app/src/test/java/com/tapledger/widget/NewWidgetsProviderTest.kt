@@ -11,6 +11,8 @@ class NewWidgetsProviderTest {
         assertThat(PendingInboxWidgetProvider()).isNotNull()
         assertThat(BucketRingsWidgetProvider()).isNotNull()
         assertThat(CreditCardDueWidgetProvider()).isNotNull()
+        assertThat(SafeToSpendWidgetProvider()).isNotNull()
+        assertThat(MonthProgressWidgetProvider()).isNotNull()
     }
 
     @Test
@@ -75,5 +77,7 @@ class NewWidgetsProviderTest {
         assertThat(content).contains("android:name=\".widget.PendingInboxWidgetProvider\"")
         assertThat(content).contains("android:name=\".widget.BucketRingsWidgetProvider\"")
         assertThat(content).contains("android:name=\".widget.CreditCardDueWidgetProvider\"")
+        assertThat(content).contains("android:name=\".widget.SafeToSpendWidgetProvider\"")
+        assertThat(content).contains("android:name=\".widget.MonthProgressWidgetProvider\"")
     }
 }

@@ -192,7 +192,7 @@ class PendingInboxWidgetProvider : AppWidgetProvider() {
                     val pendingList = entryPoint.transactionDao().observePendingTransactions().first()
                     val pendingCount = pendingList.size
                     val topItems = pendingList.take(3)
-                    val isPrivacy = PrivacyModeManager.isPrivacyMode.value
+                    val isPrivacy = PrivacyModeManager.isEnabled(context)
 
                     for (widgetId in appWidgetIds) {
                         val views = RemoteViews(context.packageName, R.layout.widget_pending_inbox)
@@ -215,10 +215,14 @@ class PendingInboxWidgetProvider : AppWidgetProvider() {
                                     views.setViewVisibility(row.rowId, View.GONE)
                                 } else {
                                     views.setViewVisibility(row.rowId, View.VISIBLE)
-                                    val label = tx.merchantNormalized?.takeIf { it.isNotBlank() }
-                                        ?: tx.merchantRaw?.takeIf { it.isNotBlank() }
-                                        ?: tx.notes?.takeIf { it.isNotBlank() }
-                                        ?: "Unclassified"
+                                    val label = if (isPrivacy) {
+                                        "••••••"
+                                    } else {
+                                        tx.merchantNormalized?.takeIf { it.isNotBlank() }
+                                            ?: tx.merchantRaw?.takeIf { it.isNotBlank() }
+                                            ?: tx.notes?.takeIf { it.isNotBlank() }
+                                            ?: "Unclassified"
+                                    }
                                     views.setTextViewText(row.merchantId, label)
                                     views.setTextViewText(
                                         row.amountId,
