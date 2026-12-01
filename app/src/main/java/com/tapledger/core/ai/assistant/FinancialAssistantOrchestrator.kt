@@ -51,20 +51,20 @@ class FinancialAssistantOrchestrator @Inject constructor(
         val prompt = if (evidence != null) {
             val jsonContext = financialContextBuilder.toMinimizedJsonContext(evidence)
             buildString {
-                append("Verified financial data from TapLedger (use ONLY these exact INR figures, never invent numbers):\n")
+                append("Verified Indian Rupee (INR / ₹) data from TapLedger (NEVER use $ or USD; use ONLY these exact ₹ figures):\n")
                 append(jsonContext)
                 append("\n\nUser question: ")
                 append(question.trim())
-                append("\n\nAnswer concisely in 2-3 sentences based only on the verified data above.")
+                append("\n\nAnswer concisely in 2-3 sentences using Indian Rupees (₹) only.")
             }
         } else {
             question.trim()
         }
 
         val systemInstruction = if (evidence != null) {
-            "You are TapLedger's offline financial assistant. Explain the verified INR figures clearly and concisely. Never invent balances or numbers not present in the provided JSON."
+            "You are TapLedger's offline Indian financial assistant. ALWAYS use Indian Rupees (₹), NEVER use $ or USD. Explain only the verified figures from the JSON."
         } else {
-            "You are TapLedger's concise offline financial assistant. Answer briefly and directly."
+            "You are TapLedger's concise offline Indian financial assistant. Always use Indian Rupees (₹), never $ or USD."
         }
 
         var latestText = ""

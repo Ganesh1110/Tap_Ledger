@@ -29,3 +29,7 @@ google-services.json
 
 # Room schemas (Room schemas are committed to git as per spec, so NOT ignored)
 #!app/schemas/
+
+# open-mem: Auto-generated folder context files.
+# Uncomment to exclude from version control (recommended for large projects):
+# **/AGENTS.md

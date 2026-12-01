@@ -35,6 +35,14 @@ class ResponseNumberGuardTest {
     }
 
     @Test
+    fun verifyOrFallback_replacesUsdDollarResponses() {
+        val usdOutput = "In Nov 2026 you spent $28,500 USD."
+        val fallback = ResponseNumberGuard.buildTemplatedAnswer(sampleEvidence)
+        assertThat(ResponseNumberGuard.verifyOrFallback(usdOutput, sampleEvidence, fallback))
+            .isEqualTo(fallback)
+    }
+
+    @Test
     fun buildTemplatedAnswer_worksWithoutLlmForAllIntents() {
         val budgetEvidence = sampleEvidence.copy(intent = FinancialIntentType.BUDGET_STATUS)
         val answer = ResponseNumberGuard.buildTemplatedAnswer(budgetEvidence)

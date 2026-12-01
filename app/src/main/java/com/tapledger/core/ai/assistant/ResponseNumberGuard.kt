@@ -6,6 +6,7 @@ import kotlin.math.abs
 object ResponseNumberGuard {
 
     private val RUPEE_PATTERN = Regex("""(?:₹|Rs\.?|INR)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
+    private val FOREIGN_CURRENCY_PATTERN = Regex("""(?:\$|USD\b|EUR\b|€|£)""", RegexOption.IGNORE_CASE)
 
     fun extractRupeeAmountsInRupees(text: String): List<Long> {
         return RUPEE_PATTERN.findAll(text).mapNotNull { match ->
@@ -43,6 +44,9 @@ object ResponseNumberGuard {
         evidence: FinancialEvidence,
         templatedFallback: String
     ): String {
+        if (FOREIGN_CURRENCY_PATTERN.containsMatchIn(llmOutput)) {
+            return templatedFallback
+        }
         val mentioned = extractRupeeAmountsInRupees(llmOutput)
         if (mentioned.isEmpty()) return llmOutput
         val allowed = buildAllowedRupeeValues(evidence)
