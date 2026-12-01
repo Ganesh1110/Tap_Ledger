@@ -155,4 +155,58 @@ class StatementParserTest {
         val invalid = StatementParser.parse("Hello world\nThis is not a CSV")
         assertThat(invalid.transactions).isEmpty()
     }
+
+    @Test
+    fun parsePdfText_hdfcMultiLineWithBalanceDelta_success() {
+        val pdfText = """
+            HDFC BANK LIMITED
+            Statement of account From : 01/10/2024 To : 31/10/2024
+            Opening Balance : 50,000.00
+            Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance
+            15/10/24 UPI-SWIGGY-swiggy@icici 0000423189218291 15/10/24 625.50 49,374.50
+            PAYMENT FROM PHONE
+            16/10/24 NEFT CR-CITI0000003-ACME TECH 000000000000 16/10/24 95,000.00 1,44,374.50
+            17/10/24 POS 123456 STARBUCKS BANGALORE IN 000012345678 17/10/24 350.00 1,44,024.50
+            Page 1 of 1
+        """.trimIndent()
+
+        val result = StatementParser.parsePdfText(pdfText)
+
+        assertThat(result.bankDetected).isEqualTo("HDFC Bank (PDF)")
+        assertThat(result.transactions).hasSize(3)
+
+        val tx1 = result.transactions[0]
+        assertThat(tx1.isDebit).isTrue()
+        assertThat(tx1.amountPaise).isEqualTo(62550L)
+        assertThat(tx1.cleanMerchant).contains("SWIGGY")
+
+        val tx2 = result.transactions[1]
+        assertThat(tx2.isDebit).isFalse()
+        assertThat(tx2.amountPaise).isEqualTo(9500000L)
+        assertThat(tx2.referenceNumber).isNull()
+
+        val tx3 = result.transactions[2]
+        assertThat(tx3.isDebit).isTrue()
+        assertThat(tx3.amountPaise).isEqualTo(35000L)
+        assertThat(tx3.cleanMerchant).contains("STARBUCKS")
+    }
+
+    @Test
+    fun parsePdfText_explicitCrDrMarkers_success() {
+        val pdfText = """
+            ICICI BANK STATEMENT
+            01-09-2024 ACH D- NETFLIX ENTERTAINMENT 649.00 DR 54,000.00
+            05-09-2024 INTEREST CREDITED 125.75 CR 54,125.75
+        """.trimIndent()
+
+        val result = StatementParser.parsePdfText(pdfText)
+
+        assertThat(result.bankDetected).isEqualTo("ICICI Bank (PDF)")
+        assertThat(result.transactions).hasSize(2)
+
+        assertThat(result.transactions[0].isDebit).isTrue()
+        assertThat(result.transactions[0].amountPaise).isEqualTo(64900L)
+        assertThat(result.transactions[1].isDebit).isFalse()
+        assertThat(result.transactions[1].amountPaise).isEqualTo(12575L)
+    }
 }

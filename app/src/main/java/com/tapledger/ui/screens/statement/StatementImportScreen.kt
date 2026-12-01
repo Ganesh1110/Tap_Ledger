@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -45,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -57,11 +59,14 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -182,7 +187,10 @@ fun StatementImportScreen(
                     count = uiState.importedCount ?: 0,
                     accountName = uiState.selectedAccount?.name ?: "Account",
                     onImportAnother = viewModel::resetImportState,
-                    onViewLedger = onNavigateToTransactions
+                    onViewLedger = {
+                        com.tapledger.ui.screens.transactions.TransactionsViewModel.pendingShowAllMonths = true
+                        onNavigateToTransactions()
+                    }
                 )
             } else if (uiState.isParsing) {
                 Box(
@@ -207,7 +215,14 @@ fun StatementImportScreen(
                     onSelectAccount = viewModel::selectAccount,
                     onPickFile = {
                         filePickerLauncher.launch(
-                            arrayOf("text/comma-separated-values", "text/csv", "text/tab-separated-values", "text/plain", "*/*")
+                            arrayOf(
+                                "application/pdf",
+                                "text/comma-separated-values",
+                                "text/csv",
+                                "text/tab-separated-values",
+                                "text/plain",
+                                "*/*"
+                            )
                         )
                     }
                 )
@@ -222,13 +237,73 @@ fun StatementImportScreen(
                     onDeselectAll = { viewModel.selectAll(false) },
                     onChangeFile = {
                         filePickerLauncher.launch(
-                            arrayOf("text/comma-separated-values", "text/csv", "text/tab-separated-values", "text/plain", "*/*")
+                            arrayOf(
+                                "application/pdf",
+                                "text/comma-separated-values",
+                                "text/csv",
+                                "text/tab-separated-values",
+                                "text/plain",
+                                "*/*"
+                            )
                         )
                     }
                 )
             }
         }
     }
+
+    if (uiState.needsPdfPassword) {
+        PdfPasswordDialog(
+            errorText = uiState.pdfPasswordError,
+            onDismiss = viewModel::dismissPdfPasswordDialog,
+            onSubmit = viewModel::submitPdfPassword
+        )
+    }
+}
+
+@Composable
+private fun PdfPasswordDialog(
+    errorText: String?,
+    onDismiss: () -> Unit,
+    onSubmit: (String) -> Unit
+) {
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("PDF Password Required", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text(
+                    text = "This bank statement PDF is encrypted. Enter its password (e.g. Customer ID or DOB) to unlock it locally on your device.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("PDF Password") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    isError = errorText != null,
+                    supportingText = errorText?.let { { Text(it) } },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSubmit(password) },
+                enabled = password.isNotEmpty()
+            ) {
+                Text("Unlock & Parse")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }
 
 @Composable
@@ -294,12 +369,12 @@ private fun FileSelectionView(
                     )
                 }
                 Text(
-                    text = "TapLedger never accesses the internet or your bank credentials. Simply export a CSV or statement export from your bank's app/netbanking and select it below.",
+                    text = "TapLedger never accesses the internet or your bank credentials. Simply export a PDF, CSV, or TSV statement from your bank's app/netbanking and select it below.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Supported: HDFC, SBI, ICICI, Axis, Kotak, IndusInd, PNB, and standard CSV statements.",
+                    text = "Supported: HDFC, SBI, ICICI, Axis, Kotak, IndusInd, PNB (including password-protected PDFs & CSVs).",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -318,7 +393,7 @@ private fun FileSelectionView(
         ) {
             Icon(imageVector = Icons.Default.FileOpen, contentDescription = null)
             Spacer(modifier = Modifier.width(Spacing.sm))
-            Text("Select Bank Statement (.csv / .tsv / .txt)", fontWeight = FontWeight.Bold)
+            Text("Select Bank Statement (.pdf / .csv / .tsv)", fontWeight = FontWeight.Bold)
         }
 
         Spacer(modifier = Modifier.height(Spacing.lg))

@@ -239,6 +239,191 @@ object StatementParser {
         )
     }
 
+    private val LEADING_DATE_REGEX = Regex(
+        "^((?:\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})|(?:\\d{4}-\\d{2}-\\d{2})|(?:\\d{1,2}[\\s-][A-Za-z]{3}[\\s-]\\d{2,4}))(?:\\s+(.*))?$"
+    )
+
+    private val PDF_AMOUNT_REGEX = Regex(
+        "(?:^|\\s)(?:Rs\\.?|INR|₹)?\\s*([0-9]{1,3}(?:,[0-9]{2,3})*\\.[0-9]{2}|[0-9]+\\.[0-9]{2})(?:\\s*(CR|DR))?(?=\\s|$)",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val PDF_REF_REGEX = Regex("\\b([0-9]{9,16})\\b")
+
+    private val PDF_BOILERPLATE_REGEX = Regex(
+        "^(?:page\\s+\\d+|statement\\s+of|hdfc\\s+bank|state\\s+bank|icici\\s+bank|axis\\s+bank|kotak|" +
+                "date\\s+narration|txn\\s+date|transaction\\s+date|account\\s+(?:no|number|summary)|" +
+                "opening\\s+balance|closing\\s+balance|total\\s+|generated\\s+on|\\*\\*\\*|end\\s+of\\s+statement).*$",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * Parses text extracted from an offline bank statement PDF.
+     * Supports single-line and multi-line narrations and uses exact Long paise balance deltas
+     * to determine Debit vs Credit when PDF columns collapse.
+     */
+    fun parsePdfText(content: String): StatementParseResult {
+        if (content.isBlank()) {
+            return StatementParseResult(emptyList(), 0, 0, null)
+        }
+
+        val lowerAll = content.lowercase()
+        val bankDetected = when {
+            lowerAll.contains("hdfc") -> "HDFC Bank (PDF)"
+            lowerAll.contains("state bank") || lowerAll.contains("sbi") -> "State Bank of India (PDF)"
+            lowerAll.contains("icici") -> "ICICI Bank (PDF)"
+            lowerAll.contains("axis") -> "Axis Bank (PDF)"
+            lowerAll.contains("kotak") -> "Kotak Mahindra Bank (PDF)"
+            lowerAll.contains("indusind") -> "IndusInd Bank (PDF)"
+            lowerAll.contains("pnb") || lowerAll.contains("punjab national") -> "PNB (PDF)"
+            else -> "PDF Bank Statement"
+        }
+
+        val rawLines = content.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        var previousBalancePaise: Long? = null
+
+        // Look for an explicit Opening Balance / Brought Forward line to seed exact balance delta
+        for (line in rawLines) {
+            val lowerLine = line.lowercase()
+            if (lowerLine.contains("opening balance") || lowerLine.contains("brought forward") || lowerLine.contains("b/f")) {
+                val matches = PDF_AMOUNT_REGEX.findAll(line).toList()
+                val lastMatch = matches.lastOrNull()
+                if (lastMatch != null) {
+                    val bal = safeParsePaise(lastMatch.groupValues[1])
+                    if (bal > 0L) {
+                        previousBalancePaise = bal
+                        break
+                    }
+                }
+            }
+        }
+
+        // Group lines into candidate transaction blocks starting with a date
+        val blocks = mutableListOf<Pair<Long, StringBuilder>>()
+        for (line in rawLines) {
+            val dateMatch = LEADING_DATE_REGEX.matchEntire(line)
+            if (dateMatch != null) {
+                val dateToken = dateMatch.groupValues[1].trim()
+                val restOfLine = dateMatch.groupValues[2].trim()
+                val dateMillis = parseDateToMillis(dateToken)
+                if (dateMillis != null) {
+                    blocks.add(dateMillis to StringBuilder(restOfLine))
+                    continue
+                }
+            }
+
+            if (blocks.isNotEmpty() && !PDF_BOILERPLATE_REGEX.matches(line)) {
+                val current = blocks.last().second
+                if (current.isNotEmpty()) current.append(' ')
+                current.append(line)
+            }
+        }
+
+        val parsedTransactions = mutableListOf<ParsedStatementTransaction>()
+        var skippedCount = 0
+
+        for ((dateMillis, bodyBuilder) in blocks) {
+            val body = bodyBuilder.toString().trim()
+            if (body.isBlank()) {
+                skippedCount++
+                continue
+            }
+
+            val amountMatches = PDF_AMOUNT_REGEX.findAll(body).toList()
+            if (amountMatches.isEmpty()) {
+                skippedCount++
+                continue
+            }
+
+            val amountPaise: Long
+            val closingBalancePaise: Long?
+            val explicitCrDr: String
+
+            if (amountMatches.size >= 2) {
+                val balMatch = amountMatches.last()
+                val amtMatch = amountMatches[amountMatches.size - 2]
+                amountPaise = safeParsePaise(amtMatch.groupValues[1])
+                closingBalancePaise = safeParsePaise(balMatch.groupValues[1])
+                explicitCrDr = amtMatch.groupValues[2].uppercase()
+            } else {
+                val amtMatch = amountMatches.first()
+                amountPaise = safeParsePaise(amtMatch.groupValues[1])
+                closingBalancePaise = null
+                explicitCrDr = amtMatch.groupValues[2].uppercase()
+            }
+
+            if (amountPaise <= 0L) {
+                if (closingBalancePaise != null && closingBalancePaise > 0L) {
+                    previousBalancePaise = closingBalancePaise
+                }
+                skippedCount++
+                continue
+            }
+
+            val upperBody = body.uppercase()
+            val isDebit = when {
+                previousBalancePaise != null && closingBalancePaise != null &&
+                        closingBalancePaise == previousBalancePaise - amountPaise -> true
+                previousBalancePaise != null && closingBalancePaise != null &&
+                        closingBalancePaise == previousBalancePaise + amountPaise -> false
+                explicitCrDr == "CR" -> false
+                explicitCrDr == "DR" -> true
+                upperBody.contains("NEFT CR") || upperBody.contains("IMPS CR") ||
+                        upperBody.contains("SALARY") || upperBody.contains("INTEREST CREDITED") ||
+                        upperBody.contains("BY TRANSFER") || upperBody.contains("REFUND") -> false
+                else -> true
+            }
+
+            if (closingBalancePaise != null && closingBalancePaise > 0L) {
+                previousBalancePaise = closingBalancePaise
+            }
+
+            // Extract reference number (ignoring all-zeros)
+            val refCandidate = PDF_REF_REGEX.find(body)?.groupValues?.get(1)
+            val referenceNumber = if (!refCandidate.isNullOrBlank() && !refCandidate.all { it == '0' }) {
+                refCandidate
+            } else null
+
+            // Strip trailing monetary tokens, secondary value date, and ref number to isolate narration
+            val firstAmtStart = if (amountMatches.size >= 2) {
+                amountMatches[amountMatches.size - 2].range.first
+            } else {
+                amountMatches.first().range.first
+            }
+            var rawNarration = body.substring(0, firstAmtStart).trim()
+            // Remove trailing value date (e.g. 15/10/24 or 15-10-2024) if present
+            rawNarration = rawNarration.replace(
+                Regex("(?:\\s+(?:\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|\\d{1,2}[\\s-][A-Za-z]{3}[\\s-]\\d{2,4}))$"),
+                ""
+            ).trim()
+            if (referenceNumber != null) {
+                rawNarration = rawNarration.replace(referenceNumber, "").replace(Regex("\\s+"), " ").trim()
+            }
+            // Remove all-zero placeholder ref if present
+            rawNarration = rawNarration.replace(Regex("\\b0{6,}\\b"), "").replace(Regex("\\s+"), " ").trim()
+
+            val cleanMerchant = extractCleanMerchant(rawNarration)
+
+            parsedTransactions.add(
+                ParsedStatementTransaction(
+                    dateMillis = dateMillis,
+                    rawNarration = rawNarration.ifBlank { cleanMerchant },
+                    cleanMerchant = cleanMerchant,
+                    amountPaise = amountPaise,
+                    isDebit = isDebit,
+                    referenceNumber = referenceNumber
+                )
+            )
+        }
+
+        return StatementParseResult(
+            transactions = parsedTransactions,
+            totalRows = blocks.size,
+            skippedRows = skippedCount,
+            bankDetected = bankDetected
+        )
+    }
+
     private fun detectDelimiter(lines: List<String>): Char {
         val sample = lines.take(5).joinToString("\n")
         val tabCount = sample.count { it == '\t' }

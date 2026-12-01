@@ -81,6 +81,11 @@ class TransactionsViewModel @Inject constructor(
     private val transactionDao: TransactionDao? = null
 ) : ViewModel() {
 
+    companion object {
+        @Volatile
+        var pendingShowAllMonths: Boolean = false
+    }
+
     private val today = LocalDate.now(DateTimeUtils.IST_ZONE)
 
     private val _searchQuery = MutableStateFlow("")
@@ -249,11 +254,19 @@ class TransactionsViewModel @Inject constructor(
     )
 
     init {
+        consumePendingShowAllMonths()
         viewModelScope.launch {
             val cats = budgetRepository.getAllCategoriesSync().associateBy { it.id }
             _categoriesMap.value = cats
             val accs = accountRepository.getAllAccountsSync().associateBy { it.id }
             _accountsMap.value = accs
+        }
+    }
+
+    fun consumePendingShowAllMonths() {
+        if (pendingShowAllMonths) {
+            pendingShowAllMonths = false
+            _monthFilterState.update { it.copy(isFilterActive = false) }
         }
     }
 

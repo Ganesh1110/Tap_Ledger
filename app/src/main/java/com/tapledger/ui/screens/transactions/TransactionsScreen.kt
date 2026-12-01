@@ -55,6 +55,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,6 +108,10 @@ fun TransactionsScreen(
     var selectedTxForDetails by remember { mutableStateOf<TransactionEntity?>(null) }
     var isSearchVisible by remember { mutableStateOf(false) }
     var showFilterBottomSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.consumePendingShowAllMonths()
+    }
 
     // Group filtered transactions by date
     val groupedByDate = remember(state.filteredTransactions) {

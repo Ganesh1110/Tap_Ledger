@@ -16,6 +16,10 @@ import com.tapledger.data.repository.TransactionRepository
 import com.tapledger.parser.ParsedStatementTransaction
 import com.tapledger.parser.StatementParseResult
 import com.tapledger.parser.StatementParser
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,8 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.ByteArrayInputStream
 import javax.inject.Inject
 
 data class StatementImportUiState(
@@ -35,7 +38,10 @@ data class StatementImportUiState(
     val isImporting: Boolean = false,
     val parseResult: StatementParseResult? = null,
     val importedCount: Int? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val needsPdfPassword: Boolean = false,
+    val pdfPasswordError: String? = null,
+    val pendingPdfUri: Uri? = null
 )
 
 @HiltViewModel
@@ -70,7 +76,7 @@ class StatementImportViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(selectedAccount = account)
     }
 
-    fun parseStatementFile(uri: Uri) {
+    fun parseStatementFile(uri: Uri, pdfPassword: String? = null) {
         val account = _uiState.value.selectedAccount
         if (account == null) {
             _uiState.value = _uiState.value.copy(errorMessage = "Please select an account first")
@@ -78,22 +84,63 @@ class StatementImportViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isParsing = true, errorMessage = null, importedCount = null)
+            _uiState.value = _uiState.value.copy(
+                isParsing = true,
+                errorMessage = null,
+                importedCount = null,
+                needsPdfPassword = false,
+                pdfPasswordError = null
+            )
             try {
-                val content = withContext(Dispatchers.IO) {
-                    val inputStream = getApplication<Application>().contentResolver.openInputStream(uri)
+                val app = getApplication<Application>()
+                val rawBytes = withContext(Dispatchers.IO) {
+                    val inputStream = app.contentResolver.openInputStream(uri)
                         ?: throw IllegalArgumentException("Cannot open selected file")
-                    BufferedReader(InputStreamReader(inputStream)).use { it.readText() }
+                    inputStream.use { it.readBytes() }
                 }
 
-                val result = withContext(Dispatchers.Default) {
-                    StatementParser.parse(content)
+                val mimeType = app.contentResolver.getType(uri)?.lowercase().orEmpty()
+                val isPdf = mimeType == "application/pdf" ||
+                    uri.toString().lowercase().endsWith(".pdf") ||
+                    (rawBytes.size >= 4 &&
+                        rawBytes[0] == '%'.code.toByte() &&
+                        rawBytes[1] == 'P'.code.toByte() &&
+                        rawBytes[2] == 'D'.code.toByte() &&
+                        rawBytes[3] == 'F'.code.toByte())
+
+                val result = if (isPdf) {
+                    val extractedText = withContext(Dispatchers.IO) {
+                        PDFBoxResourceLoader.init(app)
+                        val doc = if (pdfPassword != null) {
+                            PDDocument.load(ByteArrayInputStream(rawBytes), pdfPassword)
+                        } else {
+                            PDDocument.load(ByteArrayInputStream(rawBytes))
+                        }
+                        doc.use {
+                            PDFTextStripper().apply {
+                                sortByPosition = true
+                            }.getText(it)
+                        }
+                    }
+                    withContext(Dispatchers.Default) {
+                        StatementParser.parsePdfText(extractedText)
+                    }
+                } else {
+                    val content = rawBytes.toString(Charsets.UTF_8)
+                    withContext(Dispatchers.Default) {
+                        StatementParser.parse(content)
+                    }
                 }
 
                 if (result.transactions.isEmpty()) {
                     _uiState.value = _uiState.value.copy(
                         isParsing = false,
-                        errorMessage = "No valid transactions found in statement. Please verify file format."
+                        pendingPdfUri = null,
+                        errorMessage = if (isPdf) {
+                            "No transactions found in PDF. Ensure it is a digital bank statement PDF (not a scanned image)."
+                        } else {
+                            "No valid transactions found in statement. Please verify file format."
+                        }
                     )
                     return@launch
                 }
@@ -131,16 +178,38 @@ class StatementImportViewModel @Inject constructor(
 
                 _uiState.value = _uiState.value.copy(
                     isParsing = false,
+                    pendingPdfUri = null,
                     parseResult = result.copy(transactions = enrichedTxs)
                 )
 
+            } catch (e: InvalidPasswordException) {
+                _uiState.value = _uiState.value.copy(
+                    isParsing = false,
+                    needsPdfPassword = true,
+                    pendingPdfUri = uri,
+                    pdfPasswordError = if (pdfPassword != null) "Incorrect password. Please try again." else null
+                )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isParsing = false,
+                    pendingPdfUri = null,
                     errorMessage = e.message ?: "Failed to parse bank statement"
                 )
             }
         }
+    }
+
+    fun submitPdfPassword(password: String) {
+        val uri = _uiState.value.pendingPdfUri ?: return
+        parseStatementFile(uri, pdfPassword = password)
+    }
+
+    fun dismissPdfPasswordDialog() {
+        _uiState.value = _uiState.value.copy(
+            needsPdfPassword = false,
+            pdfPasswordError = null,
+            pendingPdfUri = null
+        )
     }
 
     fun toggleTransactionSelection(index: Int) {

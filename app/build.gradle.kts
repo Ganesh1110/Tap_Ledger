@@ -131,6 +131,9 @@ dependencies {
     // Security & Cryptography (Argon2id)
     implementation(libs.bouncycastle.bcprov)
 
+    // Offline PDF Statement Parsing
+    implementation(libs.pdfbox.android)
+
     // Unit Testing
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
