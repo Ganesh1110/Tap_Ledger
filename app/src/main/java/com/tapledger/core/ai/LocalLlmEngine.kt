@@ -1,17 +1,29 @@
 package com.tapledger.core.ai
 
 import android.content.Context
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
@@ -24,13 +36,98 @@ data class ModelDownloadProgress(
     val percent: Int
 )
 
+sealed interface ModelDownloadState {
+    data object Idle : ModelDownloadState
+    data class Downloading(
+        val tier: AiModelTier,
+        val downloadedMb: Long,
+        val totalMb: Long,
+        val percent: Int,
+        val statusMessage: String
+    ) : ModelDownloadState
+    data class Completed(
+        val tier: AiModelTier,
+        val file: File
+    ) : ModelDownloadState
+    data class Failed(
+        val tier: AiModelTier,
+        val message: String
+    ) : ModelDownloadState
+    data object Cancelled : ModelDownloadState
+}
+
 @Singleton
 class LocalLlmEngine @Inject constructor() {
 
+    private val downloadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var downloadJob: Job? = null
+
+    private val _downloadState = MutableStateFlow<ModelDownloadState>(ModelDownloadState.Idle)
+    val downloadState: StateFlow<ModelDownloadState> = _downloadState.asStateFlow()
+
+    private val engineMutex = Mutex()
+    private var cachedEngine: Engine? = null
+    private var cachedModelPath: String? = null
+
+    /**
+     * Starts or resumes a model download in an application-scoped coroutine so navigating
+     * away from the settings screen does not abort the download or waste data.
+     */
+    fun startDownload(context: Context, tier: AiModelTier) {
+        if (_downloadState.value is ModelDownloadState.Downloading) return
+
+        val appContext = context.applicationContext
+        downloadJob?.cancel()
+        downloadJob = downloadScope.launch {
+            _downloadState.value = ModelDownloadState.Downloading(
+                tier = tier,
+                downloadedMb = 0L,
+                totalMb = tier.approxDownloadSizeMb.toLong(),
+                percent = 0,
+                statusMessage = "Connecting to Hugging Face (${tier.modelName})..."
+            )
+            try {
+                val file = downloadModel(appContext, tier) { progress ->
+                    _downloadState.value = ModelDownloadState.Downloading(
+                        tier = tier,
+                        downloadedMb = progress.downloadedMb,
+                        totalMb = progress.totalMb,
+                        percent = progress.percent,
+                        statusMessage = "Downloading ${tier.title}: ${progress.downloadedMb} / ${progress.totalMb} MB"
+                    )
+                }
+                _downloadState.value = ModelDownloadState.Completed(tier, file)
+            } catch (_: CancellationException) {
+                _downloadState.value = ModelDownloadState.Cancelled
+            } catch (e: Throwable) {
+                _downloadState.value = ModelDownloadState.Failed(
+                    tier = tier,
+                    message = e.message ?: "Check internet connection"
+                )
+            }
+        }
+    }
+
+    fun cancelDownload(context: Context, deletePartial: Boolean = false) {
+        downloadJob?.cancel()
+        downloadJob = null
+        if (deletePartial) {
+            val modelsDir = File(context.applicationContext.filesDir, "ai_models")
+            modelsDir.listFiles()?.filter { it.name.endsWith(".part") }?.forEach { it.delete() }
+        }
+        _downloadState.value = ModelDownloadState.Cancelled
+    }
+
+    fun resetDownloadState() {
+        if (_downloadState.value !is ModelDownloadState.Downloading) {
+            _downloadState.value = ModelDownloadState.Idle
+        }
+    }
+
     /**
      * Resolves the .litertlm filename from Hugging Face's public model API, then streams
-     * the file into app-private storage (files/ai_models/) with atomic rename.
-     * Uses strictly integer Long/Int math (zero floating-point arithmetic).
+     * the file into app-private storage (files/ai_models/) with HTTP Range resume support
+     * and atomic rename.
      */
     suspend fun downloadModel(
         context: Context,
@@ -50,23 +147,38 @@ class LocalLlmEngine @Inject constructor() {
             return@withContext targetFile
         }
 
+        val existingBytes = if (tempFile.exists()) tempFile.length() else 0L
         var connection: HttpURLConnection? = null
         try {
-            connection = openFollowingRedirects(downloadUrl)
+            connection = openFollowingRedirects(downloadUrl, rangeStart = existingBytes)
             val responseCode = connection.responseCode
-            if (responseCode !in 200..299) {
-                throw IllegalStateException("Download failed (HTTP $responseCode) for $fileName")
+
+            // If server says 416 Range Not Satisfiable, the partial file may already be complete or stale
+            if (responseCode == 416 && existingBytes > 0L) {
+                tempFile.delete()
+                connection.disconnect()
+                connection = openFollowingRedirects(downloadUrl, rangeStart = 0L)
             }
 
-            val totalBytes = connection.contentLengthLong.takeIf { it > 0L }
-                ?: (tier.approxDownloadSizeMb.toLong() * 1024L * 1024L)
+            val finalCode = connection.responseCode
+            if (finalCode !in 200..299) {
+                throw IllegalStateException("Download failed (HTTP $finalCode) for $fileName")
+            }
+
+            val isResuming = finalCode == HttpURLConnection.HTTP_PARTIAL && existingBytes > 0L
+            val contentLength = connection.contentLengthLong
+            val totalBytes = when {
+                isResuming && contentLength > 0L -> existingBytes + contentLength
+                contentLength > 0L -> contentLength
+                else -> tier.approxDownloadSizeMb.toLong() * 1024L * 1024L
+            }
             val totalMb = (totalBytes / (1024L * 1024L)).coerceAtLeast(1L)
 
-            var downloadedBytes = 0L
+            var downloadedBytes = if (isResuming) existingBytes else 0L
             var lastReportedPercent = -1
 
             connection.inputStream.use { input ->
-                tempFile.outputStream().use { output ->
+                FileOutputStream(tempFile, isResuming).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
                         coroutineContext.ensureActive()
@@ -95,12 +207,6 @@ class LocalLlmEngine @Inject constructor() {
             val finalMb = targetFile.length() / (1024L * 1024L)
             onProgress(ModelDownloadProgress(finalMb, finalMb, 100))
             targetFile
-        } catch (e: CancellationException) {
-            tempFile.delete()
-            throw e
-        } catch (e: Exception) {
-            tempFile.delete()
-            throw e
         } finally {
             connection?.disconnect()
         }
@@ -128,7 +234,7 @@ class LocalLlmEngine @Inject constructor() {
                                 candidates.add(rfilename)
                             }
                         }
-                        candidates.firstOrNull() ?: tier.suggestedFileName
+                        selectBestLitertlmCandidate(candidates, tier.suggestedFileName)
                     } else {
                         tier.suggestedFileName
                     }
@@ -141,7 +247,11 @@ class LocalLlmEngine @Inject constructor() {
         }
     }
 
-    private fun openFollowingRedirects(urlStr: String, maxRedirects: Int = 5): HttpURLConnection {
+    private fun openFollowingRedirects(
+        urlStr: String,
+        rangeStart: Long = 0L,
+        maxRedirects: Int = 5
+    ): HttpURLConnection {
         var currentUrl = urlStr
         repeat(maxRedirects) {
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
@@ -149,6 +259,9 @@ class LocalLlmEngine @Inject constructor() {
                 connectTimeout = 20_000
                 readTimeout = 60_000
                 setRequestProperty("User-Agent", "TapLedger-Android/1.2")
+                if (rangeStart > 0L) {
+                    setRequestProperty("Range", "bytes=$rangeStart-")
+                }
             }
             val code = conn.responseCode
             if (code == HttpURLConnection.HTTP_MOVED_PERM ||
@@ -179,16 +292,88 @@ class LocalLlmEngine @Inject constructor() {
     }
 
     /**
-     * Runs real on-device inference via LiteRT-LM on a downloaded .litertlm model file.
+     * Initializes (or reuses cached) LiteRT-LM Engine and streams generated tokens
+     * using Conversation.sendMessageAsync(prompt).
      */
-    fun generateResponseStream(modelPath: String, prompt: String): Flow<String> = flow {
-        val engineConfig = EngineConfig(modelPath = modelPath)
-        Engine(engineConfig).use { engine ->
-            engine.initialize()
-            engine.createConversation().use { conversation ->
-                val result = conversation.sendMessage(prompt)
-                emit(result.toString())
+    fun generateResponseStream(
+        context: Context,
+        modelPath: String,
+        prompt: String
+    ): Flow<String> = flow {
+        val modelFile = File(modelPath)
+        require(modelFile.exists() && modelFile.length() > 1_000_000L) {
+            "Model file is missing or incomplete (${modelFile.name}). Please re-download."
+        }
+
+        val engine = getOrCreateEngine(context.applicationContext, modelPath)
+        val conversation = engine.createConversation(ConversationConfig())
+        try {
+            val accumulated = StringBuilder()
+            conversation.sendMessageAsync(prompt).collect { message ->
+                val chunk = message.toString()
+                if (chunk.isNotEmpty()) {
+                    accumulated.append(chunk)
+                    emit(accumulated.toString())
+                }
             }
+            if (accumulated.isEmpty()) {
+                emit("(Model returned an empty response)")
+            }
+        } finally {
+            runCatching { conversation.close() }
         }
     }.flowOn(Dispatchers.IO)
+
+    private suspend fun getOrCreateEngine(appContext: Context, modelPath: String): Engine {
+        return engineMutex.withLock {
+            val existing = cachedEngine
+            if (existing != null && cachedModelPath == modelPath && existing.isInitialized()) {
+                return@withLock existing
+            }
+
+            runCatching { existing?.close() }
+            cachedEngine = null
+            cachedModelPath = null
+
+            val cacheDir = File(appContext.cacheDir, "litertlm_cache").apply { mkdirs() }.absolutePath
+            val cpuThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+
+            val config = EngineConfig(
+                modelPath = modelPath,
+                backend = Backend.CPU(numOfThreads = cpuThreads),
+                maxNumTokens = 1024,
+                cacheDir = cacheDir
+            )
+            val engine = Engine(config)
+            engine.initialize()
+            cachedEngine = engine
+            cachedModelPath = modelPath
+            engine
+        }
+    }
+
+    suspend fun releaseEngine() {
+        engineMutex.withLock {
+            runCatching { cachedEngine?.close() }
+            cachedEngine = null
+            cachedModelPath = null
+        }
+    }
+
+    companion object {
+        internal fun selectBestLitertlmCandidate(
+            candidates: List<String>,
+            suggestedFileName: String
+        ): String {
+            if (candidates.isEmpty()) return suggestedFileName
+            if (candidates.contains(suggestedFileName)) return suggestedFileName
+
+            // Prefer quantized mobile variants (q4/int4/q8/int8) over full-precision models
+            val preferred = candidates.firstOrNull { name ->
+                val lower = name.lowercase()
+                lower.contains("q4") || lower.contains("int4") || lower.contains("q8") || lower.contains("int8")
+            }
+            return preferred ?: candidates.first()
+        }
+    }
 }

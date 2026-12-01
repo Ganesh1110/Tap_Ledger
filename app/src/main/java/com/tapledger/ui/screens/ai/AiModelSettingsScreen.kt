@@ -419,15 +419,31 @@ fun AiModelSettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             maxLines = 3
                         )
-                        Button(
-                            onClick = { viewModel.runInferenceTest(testPrompt) },
-                            enabled = !state.isRunningInference && testPrompt.isNotBlank(),
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
                         ) {
-                            Icon(Icons.Default.Psychology, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(Spacing.xs))
-                            Text(if (state.isRunningInference) "Running on device..." else "Run Local Inference")
+                            Button(
+                                onClick = { viewModel.runInferenceTest(testPrompt) },
+                                enabled = !state.isRunningInference && testPrompt.isNotBlank(),
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Icon(Icons.Default.Psychology, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(Spacing.xs))
+                                Text(if (state.isRunningInference) "Running on device..." else "Run Local Inference")
+                            }
+                            if (state.isRunningInference) {
+                                OutlinedButton(
+                                    onClick = { viewModel.cancelInference() },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("Cancel")
+                                }
+                            }
+                        }
+                        if (state.isRunningInference) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         }
                         state.inferenceOutput?.let { output ->
                             Text(
