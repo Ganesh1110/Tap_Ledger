@@ -57,6 +57,7 @@ android {
     kotlinOptions {
         jvmTarget = "17"
         freeCompilerArgs += listOf(
+            "-Xskip-metadata-version-check",
             "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
             "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api"
         )
@@ -92,6 +93,12 @@ android {
 configurations.all {
     exclude(group = "org.bouncycastle", module = "bcprov-jdk15to18")
     exclude(group = "org.bouncycastle", module = "bcprov-jdk15on")
+    resolutionStrategy.force(
+        "org.jetbrains.kotlin:kotlin-stdlib:2.0.21",
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.0.21",
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.0.21",
+        "org.jetbrains.kotlin:kotlin-reflect:2.0.21"
+    )
 }
 
 dependencies {
@@ -133,6 +140,9 @@ dependencies {
 
     // Offline PDF Statement Parsing
     implementation(libs.pdfbox.android)
+
+    // On-Device LLM Inference (LiteRT-LM for Gemma 4 / Qwen / SmolLM2 .litertlm)
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.9.0")
 
     // Unit Testing
     testImplementation(libs.junit)

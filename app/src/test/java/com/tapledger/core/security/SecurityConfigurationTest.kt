@@ -19,8 +19,9 @@ class SecurityConfigurationTest {
         // 1. Verify android:allowBackup="false" per Flow.md §14.1
         assertThat(manifestContent).contains("android:allowBackup=\"false\"")
 
-        // 2. Verify NO android.permission.INTERNET declared
-        assertThat(manifestContent).doesNotContain("android.permission.INTERNET")
+        // 2. Verify only explicitly approved permissions (POST_NOTIFICATIONS, INTERNET for local AI model download)
+        assertThat(manifestContent).doesNotContain("android.permission.READ_SMS")
+        assertThat(manifestContent).doesNotContain("android.permission.ACCESS_FINE_LOCATION")
 
         // 3. Verify data_extraction_rules.xml excludes database transport
         val dataExtractionFile = File(manifestFile.parentFile, "res/xml/data_extraction_rules.xml")

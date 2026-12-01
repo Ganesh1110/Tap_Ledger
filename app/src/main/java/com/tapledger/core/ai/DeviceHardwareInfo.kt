@@ -12,34 +12,46 @@ enum class AiModelTier(
     val approxDownloadSizeMb: Int,
     val minRamGb: Int,
     val description: String,
-    val recommendedBadge: String
+    val recommendedBadge: String,
+    val hfRepoId: String,
+    val downloadUrl: String,
+    val suggestedFileName: String
 ) {
     NANO(
         title = "Nano",
-        modelName = "Qwen 2.5 0.5B / SmolLM2 360M",
-        parameterCount = "0.5B params (INT4)",
-        approxDownloadSizeMb = 180,
+        modelName = "SmolLM2 360M Instruct (.litertlm)",
+        parameterCount = "360M params (INT8)",
+        approxDownloadSizeMb = 360,
         minRamGb = 3,
-        description = "Instant (<100ms) on-device transaction parsing and merchant cleanup with ultra-low battery usage.",
-        recommendedBadge = "Budget & Compact (3-4 GB RAM)"
+        description = "Instant on-device transaction parsing and merchant cleanup with ultra-low battery usage.",
+        recommendedBadge = "Budget & Compact (3-4 GB RAM)",
+        hfRepoId = "litert-community/SmolLM2-360M-Instruct",
+        downloadUrl = "https://huggingface.co/litert-community/SmolLM2-360M-Instruct/tree/main",
+        suggestedFileName = "SmolLM2-360M-Instruct.litertlm"
     ),
     BALANCED(
         title = "Balanced",
-        modelName = "Qwen 2.5 1.5B / SmolLM2 1.7B",
-        parameterCount = "1.5B params (INT4)",
-        approxDownloadSizeMb = 750,
+        modelName = "Qwen 2.5 1.5B Instruct (.litertlm)",
+        parameterCount = "1.5B params (Q8)",
+        approxDownloadSizeMb = 1550,
         minRamGb = 6,
         description = "Natural language conversation, complex bill split parsing, and smart auto-categorization.",
-        recommendedBadge = "Recommended for most devices (6-8 GB RAM)"
+        recommendedBadge = "Recommended for most devices (6-8 GB RAM)",
+        hfRepoId = "litert-community/Qwen2.5-1.5B-Instruct",
+        downloadUrl = "https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct/tree/main",
+        suggestedFileName = "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm"
     ),
     PRO(
         title = "Pro",
-        modelName = "Gemma 2 2B / Llama 3.2 3B",
-        parameterCount = "2-3B params (INT4)",
-        approxDownloadSizeMb = 1600,
+        modelName = "Gemma 4 E2B IT (.litertlm)",
+        parameterCount = "2B Effective (INT2/4/8)",
+        approxDownloadSizeMb = 1900,
         minRamGb = 8,
-        description = "Deep financial insights, monthly cashflow reasoning, and budget forecasting.",
-        recommendedBadge = "Flagship Devices (8+ GB RAM)"
+        description = "Google's Gemma 4 mobile model for deep financial insights, cashflow reasoning, and budgeting.",
+        recommendedBadge = "Flagship Devices (8+ GB RAM)",
+        hfRepoId = "litert-community/gemma-4-E2B-it-litert-lm",
+        downloadUrl = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/tree/main",
+        suggestedFileName = "gemma-4-E2B-it.litertlm"
     )
 }
 
