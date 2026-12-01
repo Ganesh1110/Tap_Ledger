@@ -214,6 +214,10 @@ class FinancialNotificationListenerService : NotificationListenerService() {
                 if (result is IngestionResult.Success) {
                     Log.i("TapLedgerListener", "Ingested tx #${result.transactionId}: ${result.parsedEvent.amountPaise} paise")
                     showCapturedNotification(result)
+                    com.tapledger.widget.PendingInboxWidgetProvider.updateAll(this@FinancialNotificationListenerService)
+                    com.tapledger.widget.TapLedgerWidgetProvider.updateAll(this@FinancialNotificationListenerService)
+                    com.tapledger.widget.BucketRingsWidgetProvider.updateAll(this@FinancialNotificationListenerService)
+                    com.tapledger.widget.CreditCardDueWidgetProvider.updateAll(this@FinancialNotificationListenerService)
                 }
             } catch (e: Exception) {
                 Log.e("TapLedgerListener", "Error processing notification event", e)

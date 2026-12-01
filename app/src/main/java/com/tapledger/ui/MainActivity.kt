@@ -81,6 +81,9 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         com.tapledger.widget.TapLedgerWidgetProvider.updateAll(this)
         com.tapledger.widget.SubscriptionsWidgetProvider.updateAll(this)
+        com.tapledger.widget.PendingInboxWidgetProvider.updateAll(this)
+        com.tapledger.widget.BucketRingsWidgetProvider.updateAll(this)
+        com.tapledger.widget.CreditCardDueWidgetProvider.updateAll(this)
     }
 
     fun triggerTestNotification() {

@@ -76,4 +76,10 @@
     <string name="widget_description">Quick add, net balance, and monthly budget progress</string>
     <string name="widget_subscriptions_name">Upcoming Bills &amp; Dues</string>
     <string name="widget_subscriptions_description">Countdowns for upcoming subscriptions and stealth price-hike alerts</string>
+    <string name="widget_pending_inbox_name">Pending Inbox</string>
+    <string name="widget_pending_inbox_description">Categorize unclassified payments into Needs, Wants, or Savings from your home screen</string>
+    <string name="widget_bucket_rings_name">50/30/20 Bucket Rings</string>
+    <string name="widget_bucket_rings_description">Live Needs, Wants, and Savings rings with remaining budget per bucket</string>
+    <string name="widget_cc_due_name">Credit Card Due</string>
+    <string name="widget_cc_due_description">Outstanding balance, due date countdown, and one-tap Pay Now</string>
 </resources>

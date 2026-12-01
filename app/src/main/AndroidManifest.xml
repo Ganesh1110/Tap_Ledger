@@ -72,6 +72,45 @@
                 android:resource="@xml/subscriptions_widget_info" />
         </receiver>
 
+        <!-- Pending Inbox Widget -->
+        <receiver
+            android:name=".widget.PendingInboxWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_pending_inbox_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/pending_inbox_widget_info" />
+        </receiver>
+
+        <!-- 50/30/20 Bucket Rings Widget -->
+        <receiver
+            android:name=".widget.BucketRingsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_bucket_rings_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/bucket_rings_widget_info" />
+        </receiver>
+
+        <!-- Credit Card Due Widget -->
+        <receiver
+            android:name=".widget.CreditCardDueWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_cc_due_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/credit_card_due_widget_info" />
+        </receiver>
+
         <service
             android:name=".service.FinancialNotificationListenerService"
             android:label="@string/app_name"

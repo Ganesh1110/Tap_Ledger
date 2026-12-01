@@ -17,8 +17,25 @@
 
 **TapLedger** is a personal, privacy-first Android monthly budget and expense tracking application designed for single-user financial management. It automatically captures bank and UPI payment alerts, classifies spending with smart merchant rules, imports historical PDF/CSV bank statements completely offline, tracks account balances independently from budget envelopes, and runs local LLM inference via Google's **LiteRT-LM** runtime.
 
+## App Screenshots
+
 <div align="center">
-  <img src="docs/images/tapledger_showcase.jpg" alt="TapLedger Feature Showcase" width="100%" />
+  <table>
+    <tr>
+      <td align="center">
+        <img src="docs/images/screen_dashboard.png" alt="Dashboard &amp; 50/30/20 Budget Buckets" width="250" /><br />
+        <sub><strong>Dashboard &amp; Safe Daily Spend</strong></sub>
+      </td>
+      <td align="center">
+        <img src="docs/images/screen_transactions.png" alt="Transactions &amp; Spending Calendar" width="250" /><br />
+        <sub><strong>Transactions &amp; Spending Heatmap</strong></sub>
+      </td>
+      <td align="center">
+        <img src="docs/images/screen_settings_tools.png" alt="Settings &amp; Tools" width="250" /><br />
+        <sub><strong>Smart Rules, PDF Importer &amp; Local AI</strong></sub>
+      </td>
+    </tr>
+  </table>
 </div>
 
 ---

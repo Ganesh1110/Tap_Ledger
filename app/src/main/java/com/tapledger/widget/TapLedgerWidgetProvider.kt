@@ -46,6 +46,9 @@ class TapLedgerWidgetProvider : AppWidgetProvider() {
             PrivacyModeManager.toggle()
             updateAll(context)
             SubscriptionsWidgetProvider.updateAll(context)
+            PendingInboxWidgetProvider.updateAll(context)
+            BucketRingsWidgetProvider.updateAll(context)
+            CreditCardDueWidgetProvider.updateAll(context)
         }
     }
 
