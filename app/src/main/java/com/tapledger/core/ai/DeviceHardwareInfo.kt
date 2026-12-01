@@ -27,7 +27,7 @@ enum class AiModelTier(
         recommendedBadge = "Budget & Compact (3-4 GB RAM)",
         hfRepoId = "litert-community/SmolLM2-360M-Instruct",
         downloadUrl = "https://huggingface.co/litert-community/SmolLM2-360M-Instruct/tree/main",
-        suggestedFileName = "SmolLM2-360M-Instruct.litertlm"
+        suggestedFileName = "SmolLM2_360M_instruct.litertlm"
     ),
     BALANCED(
         title = "Balanced",

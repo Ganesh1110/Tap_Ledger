@@ -15,6 +15,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.tapledger.core.security.MpinManager
 import com.tapledger.ui.screens.accounts.AccountsScreen
+import com.tapledger.ui.screens.ai.AiAssistantScreen
 import com.tapledger.ui.screens.ai.AiModelSettingsScreen
 import com.tapledger.ui.screens.backup.BackupRestoreScreen
 import com.tapledger.ui.screens.categories.CategoryManagementScreen
@@ -46,6 +47,7 @@ sealed class Screen(val route: String) {
     object MpinSetup : Screen("mpin_setup")
     object AppLockSettings : Screen("app_lock_settings")
     object AiSettings : Screen("ai_settings")
+    object AiAssistant : Screen("ai_assistant")
     object MerchantRules : Screen("merchant_rules")
     object StatementImport : Screen("statement_import")
 }
@@ -196,7 +198,17 @@ fun TapLedgerNavGraph(
         }
         composable(Screen.AiSettings.route) {
             AiModelSettingsScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                onOpenAiAssistant = {
+                    navController.navigate(Screen.AiAssistant.route) {
+                        popUpTo(Screen.Dashboard.route)
+                    }
+                }
+            )
+        }
+        composable(Screen.AiAssistant.route) {
+            AiAssistantScreen(
+                onNavigateToAiSettings = { navController.navigate(Screen.AiSettings.route) }
             )
         }
         composable(Screen.StatementImport.route) {

@@ -72,7 +72,8 @@ import com.tapledger.ui.theme.Spacing
 @Composable
 fun AiModelSettingsScreen(
     viewModel: AiModelSettingsViewModel = hiltViewModel(),
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onOpenAiAssistant: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
@@ -394,9 +395,6 @@ fun AiModelSettingsScreen(
             }
 
             if (state.localModelFileName != null) {
-                var testPrompt by remember {
-                    mutableStateOf("Categorize Rs 450 paid to SWIGGY BANGALORE via UPI.")
-                }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -408,49 +406,23 @@ fun AiModelSettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
                     ) {
                         Text(
-                            text = "Test On-Device AI (LiteRT-LM)",
+                            text = "On-Device AI Ready",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
-                        androidx.compose.material3.OutlinedTextField(
-                            value = testPrompt,
-                            onValueChange = { testPrompt = it },
-                            label = { Text("Prompt") },
-                            modifier = Modifier.fillMaxWidth(),
-                            maxLines = 3
+                        Text(
+                            text = "Use the dedicated AI tab to chat, test prompts, and run offline inference without cluttering settings.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Row(
+                        Button(
+                            onClick = onOpenAiAssistant,
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                            shape = RoundedCornerShape(10.dp)
                         ) {
-                            Button(
-                                onClick = { viewModel.runInferenceTest(testPrompt) },
-                                enabled = !state.isRunningInference && testPrompt.isNotBlank(),
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Icon(Icons.Default.Psychology, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(Spacing.xs))
-                                Text(if (state.isRunningInference) "Running on device..." else "Run Local Inference")
-                            }
-                            if (state.isRunningInference) {
-                                OutlinedButton(
-                                    onClick = { viewModel.cancelInference() },
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text("Cancel")
-                                }
-                            }
-                        }
-                        if (state.isRunningInference) {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        }
-                        state.inferenceOutput?.let { output ->
-                            Text(
-                                text = output,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Icon(Icons.Default.Psychology, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(Spacing.xs))
+                            Text("Open AI Assistant")
                         }
                     }
                 }

@@ -2,9 +2,12 @@ package com.tapledger.core.ai
 
 import android.content.Context
 import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.SamplerConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,8 +69,13 @@ class LocalLlmEngine @Inject constructor() {
     val downloadState: StateFlow<ModelDownloadState> = _downloadState.asStateFlow()
 
     private val engineMutex = Mutex()
+    private val inferenceMutex = Mutex()
     private var cachedEngine: Engine? = null
     private var cachedModelPath: String? = null
+    private var activeConversation: Conversation? = null
+
+    private val _activeBackend = MutableStateFlow<String?>(null)
+    val activeBackend: StateFlow<String?> = _activeBackend.asStateFlow()
 
     /**
      * Starts or resumes a model download in an application-scoped coroutine so navigating
@@ -293,7 +301,8 @@ class LocalLlmEngine @Inject constructor() {
 
     /**
      * Initializes (or reuses cached) LiteRT-LM Engine and streams generated tokens
-     * using Conversation.sendMessageAsync(prompt).
+     * using Conversation.sendMessageAsync(prompt). Serialized with [inferenceMutex]
+     * because LiteRT-LM only supports one active session at a time.
      */
     fun generateResponseStream(
         context: Context,
@@ -305,32 +314,94 @@ class LocalLlmEngine @Inject constructor() {
             "Model file is missing or incomplete (${modelFile.name}). Please re-download."
         }
 
-        val engine = getOrCreateEngine(context.applicationContext, modelPath)
-        val conversation = engine.createConversation(ConversationConfig())
-        try {
-            val accumulated = StringBuilder()
-            conversation.sendMessageAsync(prompt).collect { message ->
-                val chunk = message.toString()
-                if (chunk.isNotEmpty()) {
-                    accumulated.append(chunk)
-                    emit(accumulated.toString())
+        val appContext = context.applicationContext
+        inferenceMutex.withLock {
+            closeActiveConversationLocked()
+
+            val conversation = createConversationWithRecovery(appContext, modelPath)
+            activeConversation = conversation
+            try {
+                val accumulated = StringBuilder()
+                conversation.sendMessageAsync(prompt).collect { message ->
+                    val chunk = message.toString()
+                    if (chunk.isNotEmpty()) {
+                        accumulated.append(chunk)
+                        emit(accumulated.toString())
+                    }
                 }
+                if (accumulated.isEmpty()) {
+                    emit("(Model returned an empty response)")
+                }
+            } finally {
+                closeActiveConversationLocked()
             }
-            if (accumulated.isEmpty()) {
-                emit("(Model returned an empty response)")
-            }
-        } finally {
-            runCatching { conversation.close() }
         }
     }.flowOn(Dispatchers.IO)
 
-    private suspend fun getOrCreateEngine(appContext: Context, modelPath: String): Engine {
+    private fun buildConversationConfig(): ConversationConfig = ConversationConfig(
+        systemInstruction = Contents.of(
+            "You are TapLedger's concise offline financial assistant. Answer briefly and directly."
+        ),
+        samplerConfig = SamplerConfig(
+            topK = 40,
+            topP = 0.95,
+            temperature = 0.2
+        )
+    )
+
+    private suspend fun createConversationWithRecovery(
+        appContext: Context,
+        modelPath: String
+    ): Conversation {
+        val engine = getOrCreateEngine(appContext, modelPath, forceRecreate = false)
+        val convConfig = buildConversationConfig()
+        return try {
+            engine.createConversation(convConfig)
+        } catch (e: Throwable) {
+            val msg = e.message.orEmpty()
+            if (msg.contains("session already exists", ignoreCase = true) ||
+                msg.contains("FAILED_PRECONDITION", ignoreCase = true)
+            ) {
+                val freshEngine = getOrCreateEngine(appContext, modelPath, forceRecreate = true)
+                freshEngine.createConversation(convConfig)
+            } else {
+                throw e
+            }
+        }
+    }
+
+    suspend fun preloadEngine(context: Context, modelPath: String) {
+        val modelFile = File(modelPath)
+        if (!modelFile.exists() || modelFile.length() <= 1_000_000L) return
+        withContext(Dispatchers.IO) {
+            runCatching { getOrCreateEngine(context.applicationContext, modelPath, forceRecreate = false) }
+        }
+    }
+
+    private fun closeActiveConversationLocked() {
+        activeConversation?.let { conv ->
+            runCatching { conv.cancelProcess() }
+            runCatching { conv.close() }
+        }
+        activeConversation = null
+    }
+
+    fun cancelActiveInference() {
+        runCatching { activeConversation?.cancelProcess() }
+    }
+
+    private suspend fun getOrCreateEngine(
+        appContext: Context,
+        modelPath: String,
+        forceRecreate: Boolean = false
+    ): Engine {
         return engineMutex.withLock {
             val existing = cachedEngine
-            if (existing != null && cachedModelPath == modelPath && existing.isInitialized()) {
+            if (!forceRecreate && existing != null && cachedModelPath == modelPath && existing.isInitialized()) {
                 return@withLock existing
             }
 
+            closeActiveConversationLocked()
             runCatching { existing?.close() }
             cachedEngine = null
             cachedModelPath = null
@@ -338,25 +409,46 @@ class LocalLlmEngine @Inject constructor() {
             val cacheDir = File(appContext.cacheDir, "litertlm_cache").apply { mkdirs() }.absolutePath
             val cpuThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
 
-            val config = EngineConfig(
-                modelPath = modelPath,
-                backend = Backend.CPU(numOfThreads = cpuThreads),
-                maxNumTokens = 1024,
-                cacheDir = cacheDir
-            )
-            val engine = Engine(config)
-            engine.initialize()
+            // Prefer GPU acceleration (like Google AI Edge Gallery) for 5x-15x faster inference,
+            // falling back to multi-threaded CPU if the device/model does not support GPU.
+            val (engine, backendLabel) = try {
+                val gpuEngine = Engine(
+                    EngineConfig(
+                        modelPath = modelPath,
+                        backend = Backend.GPU(),
+                        maxNumTokens = 512,
+                        cacheDir = cacheDir
+                    )
+                )
+                gpuEngine.initialize()
+                gpuEngine to "GPU"
+            } catch (_: Throwable) {
+                val cpuEngine = Engine(
+                    EngineConfig(
+                        modelPath = modelPath,
+                        backend = Backend.CPU(numOfThreads = cpuThreads),
+                        maxNumTokens = 512,
+                        cacheDir = cacheDir
+                    )
+                )
+                cpuEngine.initialize()
+                cpuEngine to "CPU ($cpuThreads threads)"
+            }
+
             cachedEngine = engine
             cachedModelPath = modelPath
+            _activeBackend.value = backendLabel
             engine
         }
     }
 
     suspend fun releaseEngine() {
         engineMutex.withLock {
+            closeActiveConversationLocked()
             runCatching { cachedEngine?.close() }
             cachedEngine = null
             cachedModelPath = null
+            _activeBackend.value = null
         }
     }
 
