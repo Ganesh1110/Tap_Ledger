@@ -17,16 +17,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LargeTopAppBar
@@ -94,6 +100,7 @@ fun AccountsScreen(
     var showCorrectBalanceDialog by remember { mutableStateOf(false) }
     var showEditStartingDialog by remember { mutableStateOf(false) }
     var showTransferDialog by remember { mutableStateOf(false) }
+    var showAddAccountDialog by remember { mutableStateOf(false) }
     var preselectedFromAccountId by remember { mutableStateOf<Long?>(null) }
     var preselectedToAccountId by remember { mutableStateOf<Long?>(null) }
     var preselectedAmountRupees by remember { mutableStateOf("") }
@@ -129,6 +136,12 @@ fun AccountsScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showAddAccountDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Add Account"
+                        )
+                    }
                     IconButton(onClick = onNavigateToStatementImport) {
                         Icon(
                             imageVector = Icons.Default.FileOpen,
@@ -156,7 +169,16 @@ fun AccountsScreen(
                 scrollBehavior = scrollBehavior
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showAddAccountDialog = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add Account")
+            }
+        }
     ) { padding ->
         if (state.isLoading) {
             Column(
@@ -464,6 +486,25 @@ fun AccountsScreen(
         )
     }
 
+    if (showAddAccountDialog) {
+        AddAccountDialog(
+            onDismiss = { showAddAccountDialog = false },
+            onCreate = { name, type, last4, openingBalance, creditLimit, stmtDay, dueDay, isSavings ->
+                viewModel.createAccount(
+                    name = name,
+                    type = type,
+                    identifierLast4 = last4,
+                    openingBalanceRupees = openingBalance,
+                    creditLimitRupees = creditLimit,
+                    statementDay = stmtDay,
+                    dueDay = dueDay,
+                    isSavings = isSavings
+                )
+                showAddAccountDialog = false
+            }
+        )
+    }
+
     // Edit Starting Balance Dialog (§6.1 rule 5 & §6.4)
     if (showEditStartingDialog && selectedSummary != null) {
         val summary = selectedSummary!!
@@ -721,6 +762,164 @@ private fun QuickTransferDialog(
                 enabled = amountInput.isNotBlank() && fromAccount != null && toAccount != null && fromAccount?.id != toAccount?.id
             ) {
                 Text(if (isPayingBill) "Pay Bill" else "Transfer")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AddAccountDialog(
+    onDismiss: () -> Unit,
+    onCreate: (
+        name: String,
+        type: AccountType,
+        identifierLast4: String?,
+        openingBalanceRupees: String,
+        creditLimitRupees: String?,
+        statementDay: Int?,
+        dueDay: Int?,
+        isSavings: Boolean
+    ) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var selectedType by remember { mutableStateOf(AccountType.BANK) }
+    var last4 by remember { mutableStateOf("") }
+    var openingBalance by remember { mutableStateOf("0") }
+    var creditLimit by remember { mutableStateOf("") }
+    var statementDayText by remember { mutableStateOf("") }
+    var dueDayText by remember { mutableStateOf("") }
+    var isSavings by remember { mutableStateOf(false) }
+
+    val supportedTypes = listOf(
+        AccountType.BANK to "Bank",
+        AccountType.CREDIT_CARD to "Credit Card",
+        AccountType.CASH to "Cash",
+        AccountType.WALLET to "Wallet",
+        AccountType.INVESTMENT to "Investment"
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add Account") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Account Name (e.g. HDFC Bank)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Account Type", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    supportedTypes.forEach { (type, label) ->
+                        FilterChip(
+                            selected = selectedType == type,
+                            onClick = { selectedType = type },
+                            label = { Text(label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = last4,
+                    onValueChange = { if (it.length <= 4) last4 = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Last 4 Digits (optional)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = openingBalance,
+                    onValueChange = { openingBalance = it },
+                    label = {
+                        Text(
+                            if (selectedType == AccountType.CREDIT_CARD) "Current Outstanding (₹)"
+                            else "Opening Balance (₹)"
+                        )
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (selectedType == AccountType.CREDIT_CARD) {
+                    OutlinedTextField(
+                        value = creditLimit,
+                        onValueChange = { creditLimit = it },
+                        label = { Text("Credit Limit (₹, optional)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = statementDayText,
+                            onValueChange = { if (it.length <= 2) statementDayText = it.filter { c -> c.isDigit() } },
+                            label = { Text("Stmt Day (1-31)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = dueDayText,
+                            onValueChange = { if (it.length <= 2) dueDayText = it.filter { c -> c.isDigit() } },
+                            label = { Text("Due Day (1-31)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                if (selectedType == AccountType.BANK) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Mark as Savings Account", style = MaterialTheme.typography.bodyMedium)
+                        Switch(checked = isSavings, onCheckedChange = { isSavings = it })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val stmtDay = statementDayText.toIntOrNull()?.takeIf { it in 1..31 }
+                    val dueDay = dueDayText.toIntOrNull()?.takeIf { it in 1..31 }
+                    onCreate(
+                        name,
+                        selectedType,
+                        last4.ifBlank { null },
+                        openingBalance,
+                        creditLimit.ifBlank { null },
+                        stmtDay,
+                        dueDay,
+                        isSavings
+                    )
+                },
+                enabled = name.isNotBlank()
+            ) {
+                Text("Add Account")
             }
         },
         dismissButton = {

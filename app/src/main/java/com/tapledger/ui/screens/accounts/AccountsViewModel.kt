@@ -271,6 +271,56 @@ class AccountsViewModel @Inject constructor(
         }
     }
 
+    fun createAccount(
+        name: String,
+        type: AccountType,
+        identifierLast4: String?,
+        openingBalanceRupees: String,
+        creditLimitRupees: String? = null,
+        statementDay: Int? = null,
+        dueDay: Int? = null,
+        isSavings: Boolean = false
+    ) {
+        viewModelScope.launch {
+            try {
+                val trimmedName = name.trim()
+                if (trimmedName.isEmpty()) {
+                    _uiState.update { it.copy(errorMessage = "Account name is required") }
+                    return@launch
+                }
+                val parsedBalance = if (openingBalanceRupees.isBlank()) {
+                    0L
+                } else {
+                    MoneyFormatter.toPaise(openingBalanceRupees.trim())
+                }
+                val openingPaise = if (type == AccountType.CREDIT_CARD && parsedBalance > 0L) {
+                    -parsedBalance
+                } else {
+                    parsedBalance
+                }
+                val creditLimitPaise = if (type == AccountType.CREDIT_CARD && !creditLimitRupees.isNullOrBlank()) {
+                    MoneyFormatter.toPaise(creditLimitRupees.trim()).takeIf { it > 0L }
+                } else null
+
+                val last4 = identifierLast4?.trim()?.takeIf { it.isNotEmpty() }?.take(4)
+
+                accountRepository.createAccount(
+                    name = trimmedName,
+                    type = type,
+                    identifierLast4 = last4,
+                    openingBalancePaise = openingPaise,
+                    creditLimitPaise = creditLimitPaise,
+                    statementDay = if (type == AccountType.CREDIT_CARD) statementDay else null,
+                    dueDay = if (type == AccountType.CREDIT_CARD) dueDay else null,
+                    isSavings = isSavings && type == AccountType.BANK
+                )
+                loadData()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = e.message ?: "Failed to create account") }
+            }
+        }
+    }
+
     fun clearErrorMessage() {
         _uiState.update { it.copy(errorMessage = null) }
     }

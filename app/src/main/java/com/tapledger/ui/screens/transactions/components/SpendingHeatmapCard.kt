@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,6 +29,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -123,53 +123,6 @@ fun SpendingHeatmapCard(
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.primary
                     )
-                    if (selectedYear != null && selectedMonth != null && onPreviousMonth != null && onNextMonth != null) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            IconButton(
-                                onClick = onPreviousMonth,
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Previous Month",
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-
-                            Text(
-                                text = DateTimeUtils.formatMonthYear(selectedYear, selectedMonth),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-
-                            IconButton(
-                                onClick = onNextMonth,
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = "Next Month",
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-
-                            val currentYm = remember { YearMonth.now(DateTimeUtils.IST_ZONE) }
-                            val isCurrentMonth = selectedYear == currentYm.year && selectedMonth == currentYm.monthValue
-                            if (!isCurrentMonth && onJumpToCurrentMonth != null) {
-                                Spacer(modifier = Modifier.width(4.dp))
-                                AssistChip(
-                                    onClick = onJumpToCurrentMonth,
-                                    label = { Text("This Month", fontSize = 11.sp) },
-                                    modifier = Modifier.height(26.dp)
-                                )
-                            }
-                        }
-                    }
                 }
 
                 Row(
@@ -201,6 +154,69 @@ fun SpendingHeatmapCard(
                             imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                             contentDescription = if (isExpanded) "Collapse Calendar" else "Expand Calendar"
                         )
+                    }
+                }
+            }
+
+            if (selectedYear != null && selectedMonth != null && onPreviousMonth != null && onNextMonth != null) {
+                Spacer(modifier = Modifier.height(Spacing.xs))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        IconButton(
+                            onClick = onPreviousMonth,
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Previous Month",
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+
+                        Text(
+                            text = DateTimeUtils.formatMonthYear(selectedYear, selectedMonth),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        IconButton(
+                            onClick = onNextMonth,
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = "Next Month",
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+
+                    val currentYm = remember { YearMonth.now(DateTimeUtils.IST_ZONE) }
+                    val isCurrentMonth = selectedYear == currentYm.year && selectedMonth == currentYm.monthValue
+                    if (!isCurrentMonth && onJumpToCurrentMonth != null) {
+                        Surface(
+                            onClick = onJumpToCurrentMonth,
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ) {
+                            Text(
+                                text = "This Month",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
             }
