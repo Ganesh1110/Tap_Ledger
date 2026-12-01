@@ -431,6 +431,7 @@ class LocalLlmEngine @Inject constructor() {
             val cpuThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
 
             val (engine, backendLabel) = when (backendPreference) {
+                AiBackendPreference.AUTO,
                 AiBackendPreference.CPU -> {
                     val cpuEngine = Engine(
                         EngineConfig(
@@ -454,31 +455,6 @@ class LocalLlmEngine @Inject constructor() {
                     )
                     gpuEngine.initialize()
                     gpuEngine to "GPU"
-                }
-                AiBackendPreference.AUTO -> {
-                    try {
-                        val gpuEngine = Engine(
-                            EngineConfig(
-                                modelPath = modelPath,
-                                backend = Backend.GPU(),
-                                maxNumTokens = 512,
-                                cacheDir = cacheDir
-                            )
-                        )
-                        gpuEngine.initialize()
-                        gpuEngine to "GPU"
-                    } catch (_: Throwable) {
-                        val cpuEngine = Engine(
-                            EngineConfig(
-                                modelPath = modelPath,
-                                backend = Backend.CPU(numOfThreads = cpuThreads),
-                                maxNumTokens = 512,
-                                cacheDir = cacheDir
-                            )
-                        )
-                        cpuEngine.initialize()
-                        cpuEngine to "CPU ($cpuThreads threads)"
-                    }
                 }
             }
 

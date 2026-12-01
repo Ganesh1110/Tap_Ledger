@@ -11,8 +11,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 enum class AiBackendPreference(val label: String) {
-    AUTO("Auto (GPU + CPU fallback)"),
-    GPU("GPU"),
+    AUTO("CPU (Stable Default)"),
+    GPU("GPU (Experimental)"),
     CPU("CPU")
 }
 

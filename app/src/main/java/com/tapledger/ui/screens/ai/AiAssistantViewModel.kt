@@ -70,11 +70,6 @@ class AiAssistantViewModel @Inject constructor(
                         backendPreference = config.backendPreference
                     )
                 }
-                if (file != null) {
-                    launch {
-                        localLlmEngine.preloadEngine(context, file.absolutePath, config.backendPreference)
-                    }
-                }
             }
         }
         viewModelScope.launch {
