@@ -1,0 +1,221 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StatusBar,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import AccountsScreen from './src/screens/AccountsScreen';
+import DashboardScreen from './src/screens/DashboardScreen';
+import ManualEntryModal from './src/screens/ManualEntryModal';
+import OnboardingScreen from './src/screens/OnboardingScreen';
+import TransactionsScreen from './src/screens/TransactionsScreen';
+import {
+  addAccountToLedger,
+  addTransactionToLedger,
+  isOnboardingComplete,
+  loadLedgerState,
+  resetOnboardingState,
+} from './src/storage/ledgerStorage';
+import { DarkColors, LightColors } from './src/theme/colors';
+
+const TABS = [
+  { key: 'home', label: 'Home' },
+  { key: 'transactions', label: 'Transactions' },
+  { key: 'accounts', label: 'Accounts' },
+];
+
+export default function App() {
+  const scheme = useColorScheme();
+  const colors = scheme === 'dark' ? DarkColors : LightColors;
+
+  const now = new Date();
+  const [loading, setLoading] = useState(true);
+  const [onboarded, setOnboarded] = useState(false);
+  const [ledgerState, setLedgerState] = useState(null);
+  const [activeTab, setActiveTab] = useState('home');
+  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
+  const [isPrivacy, setIsPrivacy] = useState(false);
+  const [showManualEntry, setShowManualEntry] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const done = await isOnboardingComplete();
+        if (done) {
+          const state = await loadLedgerState();
+          if (mounted && state) {
+            setLedgerState(state);
+            setOnboarded(true);
+          }
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleOnboardingComplete = savedState => {
+    setLedgerState(savedState);
+    setOnboarded(true);
+    setActiveTab('home');
+  };
+
+  const handleReset = async () => {
+    await resetOnboardingState();
+    setLedgerState(null);
+    setOnboarded(false);
+  };
+
+  const handlePrevMonth = () => {
+    if (selectedMonth === 1) {
+      setSelectedYear(y => y - 1);
+      setSelectedMonth(12);
+    } else {
+      setSelectedMonth(m => m - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (selectedMonth === 12) {
+      setSelectedYear(y => y + 1);
+      setSelectedMonth(1);
+    } else {
+      setSelectedMonth(m => m + 1);
+    }
+  };
+
+  const handleSaveTransaction = async tx => {
+    const nextState = await addTransactionToLedger(tx);
+    if (nextState) setLedgerState(nextState);
+  };
+
+  const handleAddAccount = async acc => {
+    const nextState = await addAccountToLedger(acc);
+    if (nextState) setLedgerState(nextState);
+  };
+
+  if (loading) {
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView style={[styles.center, { backgroundColor: colors.background }]}>
+          <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
+          <ActivityIndicator size="large" color={colors.primary} />
+        </SafeAreaView>
+      </SafeAreaProvider>
+    );
+  }
+
+  if (!onboarded || !ledgerState) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
+        <OnboardingScreen onOnboardingComplete={handleOnboardingComplete} />
+      </SafeAreaProvider>
+    );
+  }
+
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
+      <View style={styles.body}>
+        {activeTab === 'home' && (
+          <DashboardScreen
+            ledgerState={ledgerState}
+            selectedYear={selectedYear}
+            selectedMonth={selectedMonth}
+            isPrivacy={isPrivacy}
+            onPrevMonth={handlePrevMonth}
+            onNextMonth={handleNextMonth}
+            onTogglePrivacy={() => setIsPrivacy(p => !p)}
+            onOpenManualEntry={() => setShowManualEntry(true)}
+            onResetOnboarding={handleReset}
+          />
+        )}
+        {activeTab === 'transactions' && (
+          <TransactionsScreen
+            transactions={ledgerState.transactions}
+            accounts={ledgerState.accounts}
+            isPrivacy={isPrivacy}
+            onOpenManualEntry={() => setShowManualEntry(true)}
+          />
+        )}
+        {activeTab === 'accounts' && (
+          <AccountsScreen
+            accounts={ledgerState.accounts}
+            transactions={ledgerState.transactions}
+            isPrivacy={isPrivacy}
+            onAddAccount={handleAddAccount}
+          />
+        )}
+      </View>
+
+      <View
+        style={[
+          styles.tabBar,
+          { backgroundColor: colors.surface, borderTopColor: colors.outline },
+        ]}>
+        {TABS.map(tab => {
+          const active = activeTab === tab.key;
+          return (
+            <Pressable
+              key={tab.key}
+              style={styles.tabItem}
+              onPress={() => setActiveTab(tab.key)}>
+              <View
+                style={[
+                  styles.tabIndicator,
+                  active && { backgroundColor: colors.primaryContainer },
+                ]}>
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    { color: active ? colors.primary : colors.textMuted },
+                  ]}>
+                  {tab.label}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <ManualEntryModal
+        visible={showManualEntry}
+        accounts={ledgerState.accounts}
+        onClose={() => setShowManualEntry(false)}
+        onSaveTransaction={handleSaveTransaction}
+      />
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  body: { flex: 1 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  tabBar: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  tabItem: { flex: 1, alignItems: 'center' },
+  tabIndicator: {
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  tabLabel: { fontSize: 13, fontWeight: '700' },
+});
