@@ -279,8 +279,16 @@ object FinancialNotificationParser {
             }
         }
 
+        val hasStrongDebit = (lower.contains("debited") && !lower.contains("pre-debit")) ||
+            lower.contains("spent") ||
+            lower.contains("withdrawn")
+        val hasStrongCredit = textWithoutCardMentions.contains("credited") ||
+            textWithoutCardMentions.contains("deposited") ||
+            textWithoutCardMentions.contains("received")
+
         val kind = when {
             isReversal -> TransactionKind.REFUND
+            hasStrongCredit && !hasStrongDebit -> TransactionKind.INCOME
             isDebit && !isCredit -> TransactionKind.EXPENSE
             isCredit && !isDebit -> TransactionKind.INCOME
             isDebit -> TransactionKind.EXPENSE // Debit indicators ("spent", "paid", etc.) beat credit card mentions
@@ -323,8 +331,8 @@ object FinancialNotificationParser {
     }
 
     private fun extractMerchant(text: String): String? {
-        // 1. Direct VPA handle extraction: e.g. "to VPA swiggy.bangalore@icici" or "to paytmqr123@paytm"
-        val vpaPattern = Pattern.compile("(?:to\\s+VPA|to|at|vpa|paid\\s+to)\\s+([a-zA-Z0-9._-]+@[a-zA-Z0-9]+)", Pattern.CASE_INSENSITIVE)
+        // 1. Direct VPA handle extraction: e.g. "to VPA swiggy.bangalore@icici" or "from VPA *20-2@okicici"
+        val vpaPattern = Pattern.compile("(?:to\\s+VPA|from\\s+VPA|to|from|at|vpa|paid\\s+to)\\s+([*a-zA-Z0-9._-]+@[a-zA-Z0-9]+)", Pattern.CASE_INSENSITIVE)
         val vpaMatcher = vpaPattern.matcher(text)
         if (vpaMatcher.find()) {
             val vpa = vpaMatcher.group(1)?.trim()
@@ -339,11 +347,15 @@ object FinancialNotificationParser {
             Pattern.compile("spent\\s+(?:Rs\\.?|INR|₹)?\\s*[0-9,.]+(?:/-)?\\s+at\\s+([A-Za-z0-9&._-]+(?:\\s+[A-Za-z0-9&._-]+)*?)$boundary", Pattern.CASE_INSENSITIVE),
             Pattern.compile("Payment\\s+(?:of\\s+)?(?:Rs\\.?|INR|₹)?\\s*[0-9,.]+(?:/-)?\\s+to\\s+([A-Za-z0-9&._-]+(?:\\s+[A-Za-z0-9&._-]+)*?)$boundary", Pattern.CASE_INSENSITIVE)
         )
+        val ignoredMerchants = setOf(
+            "your", "account", "a/c", "vpa", "view", "view more", "view details",
+            "know more", "learn more", "see more", "details", "open", "reply"
+        )
         for (p in patterns) {
             val m = p.matcher(text)
             if (m.find()) {
-                val candidate = m.group(1)?.trim()
-                if (!candidate.isNullOrBlank() && !candidate.equals("your", ignoreCase = true) && !candidate.equals("account", ignoreCase = true) && !candidate.equals("a/c", ignoreCase = true) && !candidate.equals("vpa", ignoreCase = true)) {
+                val candidate = m.group(1)?.trim()?.trimEnd('.', ',', ':', ';', '!', '?')
+                if (!candidate.isNullOrBlank() && candidate.lowercase() !in ignoredMerchants) {
                     return candidate
                 }
             }

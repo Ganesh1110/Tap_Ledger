@@ -1,6 +1,7 @@
 package com.tapledger.parser
 
 import com.google.common.truth.Truth.assertThat
+import com.tapledger.core.model.TransactionDirection
 import com.tapledger.core.model.TransactionKind
 import org.junit.Test
 
@@ -25,6 +26,47 @@ class FinancialNotificationParserTest {
             assertThat(it.upiReference).isEqualTo("428192837482")
             assertThat(it.kind).isEqualTo(TransactionKind.EXPENSE)
             assertThat(it.reportedAvailableBalancePaise).isEqualTo(4915000L)
+        }
+    }
+
+    @Test
+    fun parse_hdfcCreditAlertWithMaskedVpa_extractsIncomeAndVpa() {
+        val event = NotificationEvent(
+            packageName = "com.google.android.apps.messaging",
+            title = "HDFC Bank",
+            text = "Credit Alert!\nRs.20.00 credited to HDFC Bank A/c XX6362 on 03-12-26 from VPA *20-2@okicici (UPI 670347036366)",
+            postTime = 1796295700000L
+        )
+
+        val result = FinancialNotificationParser.parse(event)
+
+        assertThat(result).isNotNull()
+        result?.let {
+            assertThat(it.amountPaise).isEqualTo(2000L)
+            assertThat(it.accountLast4).isEqualTo("6362")
+            assertThat(it.upiReference).isEqualTo("670347036366")
+            assertThat(it.merchantRaw).isEqualTo("*20-2@okicici")
+            assertThat(it.kind).isEqualTo(TransactionKind.INCOME)
+            assertThat(it.direction).isEqualTo(TransactionDirection.IN)
+        }
+    }
+
+    @Test
+    fun parse_creditedWithTapToViewAndPaymentWord_ignoresViewAndMarksIncome() {
+        val event = NotificationEvent(
+            packageName = "com.google.android.apps.messaging",
+            title = "HDFC Bank",
+            text = "Payment of Rs.20.00 credited to A/c XX6362. Tap to View",
+            postTime = 1796295700000L
+        )
+
+        val result = FinancialNotificationParser.parse(event)
+
+        assertThat(result).isNotNull()
+        result?.let {
+            assertThat(it.kind).isEqualTo(TransactionKind.INCOME)
+            assertThat(it.direction).isEqualTo(TransactionDirection.IN)
+            assertThat(it.merchantRaw).isNotEqualTo("View")
         }
     }
 
