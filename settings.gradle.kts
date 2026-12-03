@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "TapLedger"
 include(":app")
+include(":shared")

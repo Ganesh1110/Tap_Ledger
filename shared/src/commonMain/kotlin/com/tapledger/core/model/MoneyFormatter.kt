@@ -1,7 +1,5 @@
 package com.tapledger.core.model
 
-import java.util.Locale
-
 /**
  * Representation and formatting utilities for monetary values in TapLedger.
  * All monetary amounts are strictly persisted and computed as signed Long paise.
@@ -14,28 +12,37 @@ object MoneyFormatter {
      */
     const val MAX_SANITY_PAISE: Long = 100_00_00_000_00L
 
+    private fun safeMultiply(a: Long, b: Long): Long {
+        if (a == 0L || b == 0L) return 0L
+        val result = a * b
+        if (result / b != a) throw ArithmeticException("Long overflow")
+        return result
+    }
+
+    private fun safeAdd(a: Long, b: Long): Long {
+        val result = a + b
+        if (((a xor result) and (b xor result)) < 0L) throw ArithmeticException("Long overflow")
+        return result
+    }
+
     /**
      * Deterministic string-based paise parser strictly conforming to Flow.md §1.2.
      * Rejects empty amounts, multiple decimal points, sub-paise precision (>2 decimals),
      * non-ASCII digits, negative amounts, 0.00 (unless allowZero = true), and amounts exceeding ₹100 Cr.
      */
     fun parseRupeesStringToPaise(raw: String, allowZero: Boolean = false): Long {
-        // 1. Strip trailing sentence punctuation, Indian '/-' suffix (e.g. "Rs. 500/-."), symbols, and whitespace
         var cleaned = raw.trim().trimEnd('.').replace(Regex("/-\\s*$"), "").trimEnd('.')
         cleaned = cleaned.replace(Regex("[₹,\\s]|Rs\\.?|INR", RegexOption.IGNORE_CASE), "").trim()
         if (cleaned.isEmpty()) throw IllegalArgumentException("Empty amount: $raw")
 
-        // 2. Tokenize on decimal point
         val parts = cleaned.split(".")
         if (parts.size > 2) throw IllegalArgumentException("Multiple decimal points: $raw")
 
-        // 3. Whole part parsing (ASCII digits only; support empty leading whole ".50" -> 0)
         val wholeStr = if (parts[0].isEmpty()) "0" else parts[0]
         if (!wholeStr.all { it in '0'..'9' }) throw IllegalArgumentException("Non-ASCII/digit whole part: $raw")
         if (wholeStr.length > 12) throw IllegalArgumentException("Amount exceeds sanity cap (₹100 Cr): $raw")
         val wholePart = wholeStr.toLong()
 
-        // 4. Fraction part parsing (ASCII digits only, max 2 decimals)
         val fractionStr = if (parts.size == 2) parts[1] else ""
         if (fractionStr.isNotEmpty() && !fractionStr.all { it in '0'..'9' }) {
             throw IllegalArgumentException("Non-ASCII/digit fraction part: $raw")
@@ -44,17 +51,14 @@ object MoneyFormatter {
             throw IllegalArgumentException("Sub-paise precision rejected (>2 decimals): $raw")
         }
 
-        // Right-pad single digit (e.g., ".5" -> "50") or use "00"
         val paddedFraction = fractionStr.padEnd(2, '0').toLong()
 
-        // Guard against overflow before multiplication
         if (wholePart > 100_00_00_000L || (wholePart == 100_00_00_000L && paddedFraction > 0L)) {
             throw IllegalArgumentException("Amount exceeds sanity cap (₹100 Cr): $raw")
         }
 
-        val totalPaise = Math.addExact(Math.multiplyExact(wholePart, 100L), paddedFraction)
+        val totalPaise = safeAdd(safeMultiply(wholePart, 100L), paddedFraction)
 
-        // 5. Positive amount & sanity cap enforcement (Max ₹100 Crores)
         if (totalPaise < 0L || (!allowZero && totalPaise == 0L)) {
             throw IllegalArgumentException("Amount must be strictly positive: $raw")
         }
@@ -95,7 +99,7 @@ object MoneyFormatter {
      */
     fun toPaise(rupees: Long, paise: Long = 0L): Long {
         require(rupees >= 0L && paise in 0L..99L) { "Invalid rupees ($rupees) or paise ($paise)" }
-        return Math.addExact(Math.multiplyExact(rupees, 100L), paise)
+        return safeAdd(safeMultiply(rupees, 100L), paise)
     }
 
     /**
@@ -110,7 +114,7 @@ object MoneyFormatter {
         val fractionPaise = absPaise % 100L
 
         val formattedWhole = formatIndianNumber(wholeRupees)
-        val formattedFraction = String.format(Locale.ROOT, "%02d", fractionPaise)
+        val formattedFraction = fractionPaise.toString().padStart(2, '0')
 
         val prefix = when {
             isNegative -> "-"
@@ -128,11 +132,6 @@ object MoneyFormatter {
         return formatRupees(paise, showSign = showSign, includeSymbol = includeSymbol)
     }
 
-    /**
-     * Formats whole rupee amount according to the Indian grouping system:
-     * e.g. 150000 -> "1,50,000"
-     *      10000000 -> "1,00,00,000"
-     */
     private fun formatIndianNumber(value: Long): String {
         val s = value.toString()
         if (s.length <= 3) return s
@@ -151,10 +150,6 @@ object MoneyFormatter {
 
     /**
      * Formats Long paise to compact Indian notation for chart axis ticks per Flow.md §17.1 D6.
-     * rupees = abs(paise)/100 (truncated).
-     * Under 1,000 gives "₹N"; under 1,00,000 gives one truncated decimal + "K";
-     * under 1,00,00,000 gives "L"; otherwise "Cr". Drop a trailing ".0"; prefix "-" if negative.
-     * Strictly integer math only.
      */
     fun formatCompactIndian(paise: Long): String {
         val isNegative = paise < 0L

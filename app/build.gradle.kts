@@ -118,6 +118,8 @@ configurations.all {
 }
 
 dependencies {
+    implementation(project(":shared"))
+
     // Core & Lifecycle
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
