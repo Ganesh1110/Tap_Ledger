@@ -139,6 +139,10 @@ class FinancialNotificationListenerService : NotificationListenerService() {
     }
 
     private fun processStatusBarNotification(sbn: StatusBarNotification) {
+        if (!isConnected) {
+            isConnected = true
+            lastConnectedAt = DateTimeUtils.nowEpochMillis()
+        }
         lastNotificationSeenAt = DateTimeUtils.nowEpochMillis()
         val pkg = sbn.packageName ?: return
         if (pkg == packageName) return // Ignore TapLedger's own notifications

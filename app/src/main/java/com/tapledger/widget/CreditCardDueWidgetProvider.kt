@@ -98,29 +98,33 @@ class CreditCardDueWidgetProvider : AppWidgetProvider() {
                             views.setViewVisibility(R.id.tv_cc_days_left, View.GONE)
                             views.setViewVisibility(R.id.tv_cc_empty, View.VISIBLE)
                             views.setViewVisibility(R.id.layout_cc_content, View.GONE)
+                            views.setViewVisibility(R.id.layout_cc_footer, View.GONE)
                         } else {
                             views.setViewVisibility(R.id.tv_cc_empty, View.GONE)
                             views.setViewVisibility(R.id.layout_cc_content, View.VISIBLE)
+                            views.setViewVisibility(R.id.layout_cc_footer, View.VISIBLE)
                             views.setViewVisibility(R.id.tv_cc_days_left, View.VISIBLE)
 
                             val last4Suffix = primaryCard.account.identifierLast4
                                 ?.takeIf { it.isNotBlank() }
                                 ?.let { " ••$it" }
                                 ?: ""
-                            views.setTextViewText(
-                                R.id.tv_cc_card_name,
-                                "${primaryCard.account.name}$last4Suffix"
-                            )
+                            views.setTextViewText(R.id.tv_cc_card_name, primaryCard.account.name)
+                            views.setTextViewText(R.id.tv_cc_outstanding_label, "OUTSTANDING$last4Suffix")
 
-                            val daysLabel = CreditCardDueCalculator.formatDaysLeftLabel(primaryCard.daysLeft)
-                            views.setTextViewText(R.id.tv_cc_days_left, daysLabel)
-                            val daysColor = when {
-                                primaryCard.daysLeft == null -> Color.parseColor("#8E9297")
-                                primaryCard.daysLeft <= 2 -> Color.parseColor("#FF5252")
-                                primaryCard.daysLeft <= 7 -> Color.parseColor("#FFA726")
-                                else -> Color.parseColor("#00E676")
+                            if (primaryCard.daysLeft != null) {
+                                views.setViewVisibility(R.id.tv_cc_days_left, View.VISIBLE)
+                                val daysLabel = CreditCardDueCalculator.formatDaysLeftLabel(primaryCard.daysLeft)
+                                views.setTextViewText(R.id.tv_cc_days_left, daysLabel)
+                                val daysColor = when {
+                                    primaryCard.daysLeft <= 2 -> Color.parseColor("#FF5252")
+                                    primaryCard.daysLeft <= 7 -> Color.parseColor("#FFA726")
+                                    else -> Color.parseColor("#00E676")
+                                }
+                                views.setTextColor(R.id.tv_cc_days_left, daysColor)
+                            } else {
+                                views.setViewVisibility(R.id.tv_cc_days_left, View.GONE)
                             }
-                            views.setTextColor(R.id.tv_cc_days_left, daysColor)
 
                             val outstandingText = if (isPrivacy) {
                                 "₹ •••••"
@@ -128,10 +132,36 @@ class CreditCardDueWidgetProvider : AppWidgetProvider() {
                                 MoneyFormatter.formatPaiseToRupees(primaryCard.outstandingPaise)
                             }
                             views.setTextViewText(R.id.tv_cc_outstanding_amount, outstandingText)
-                            views.setTextViewText(
-                                R.id.tv_cc_due_date,
-                                CreditCardDueCalculator.formatDueDateLabel(primaryCard.nextDueDate)
-                            )
+
+                            val limitPaise = primaryCard.creditLimitPaise
+                            val utilFraction = if (limitPaise != null && limitPaise > 0L) {
+                                (primaryCard.outstandingPaise.toFloat() / limitPaise.toFloat()).coerceIn(0f, 1f)
+                            } else 0f
+                            val utilColor = when {
+                                utilFraction >= 0.7f -> Color.parseColor("#FF5252")
+                                utilFraction >= 0.3f -> Color.parseColor("#FFA726")
+                                else -> Color.parseColor("#56B4E9")
+                            }
+                            if (limitPaise != null && limitPaise > 0L) {
+                                views.setViewVisibility(R.id.iv_cc_util_bar, View.VISIBLE)
+                                views.setImageViewBitmap(
+                                    R.id.iv_cc_util_bar,
+                                    WidgetProgressRenderer.renderHorizontalBar(
+                                        progressFraction = utilFraction,
+                                        fillColor = utilColor,
+                                        paceFraction = null,
+                                        heightPx = 20
+                                    )
+                                )
+                            } else {
+                                views.setViewVisibility(R.id.iv_cc_util_bar, View.GONE)
+                            }
+
+                            val dueText = CreditCardDueCalculator.formatDueDateLabel(primaryCard.nextDueDate)
+                            val utilPctText = if (limitPaise != null && limitPaise > 0L && !isPrivacy) {
+                                " • ${(utilFraction * 100).toInt()}% of limit"
+                            } else ""
+                            views.setTextViewText(R.id.tv_cc_due_date, "$dueText$utilPctText")
 
                             val payIntent = resolvePaymentAppIntent(context, preferredPayApp)
                             val payPendingIntent = PendingIntent.getActivity(

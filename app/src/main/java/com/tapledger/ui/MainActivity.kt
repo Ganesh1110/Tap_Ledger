@@ -70,10 +70,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var hasAutoToggledRebind = false
+
     override fun onResume() {
         super.onResume()
         if (com.tapledger.core.util.PermissionUtils.isNotificationListenerGranted(this)) {
-            com.tapledger.service.FinancialNotificationListenerService.requestRebindService(this)
+            val isAlreadyConnected = com.tapledger.service.FinancialNotificationListenerService.isConnected
+            if (!isAlreadyConnected) {
+                val forceToggle = !hasAutoToggledRebind
+                hasAutoToggledRebind = true
+                com.tapledger.service.FinancialNotificationListenerService.requestRebindService(
+                    this,
+                    forceToggleComponent = forceToggle
+                )
+            }
         }
     }
 

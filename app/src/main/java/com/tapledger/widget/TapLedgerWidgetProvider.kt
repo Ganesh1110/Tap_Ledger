@@ -133,27 +133,57 @@ class TapLedgerWidgetProvider : AppWidgetProvider() {
                         if (isPrivacy) {
                             views.setTextViewText(R.id.tv_widget_balance_value, "₹ ••••••")
                             views.setTextViewText(R.id.tv_widget_safe_value, "₹ ••••")
-                            views.setTextViewText(R.id.btn_widget_privacy, "🙈")
+                            views.setTextViewText(R.id.btn_widget_privacy, "Show")
+                            views.setTextViewText(R.id.tv_widget_spent_text, "Spent ₹ ••••")
                         } else {
                             views.setTextViewText(R.id.tv_widget_balance_value, MoneyFormatter.formatPaiseToRupees(netWorthPaise))
                             views.setTextViewText(R.id.tv_widget_safe_value, MoneyFormatter.formatPaiseToRupees(safeDailyPaise))
-                            views.setTextViewText(R.id.btn_widget_privacy, "👁")
+                            views.setTextViewText(R.id.btn_widget_privacy, "Hide")
+                            views.setTextViewText(R.id.tv_widget_spent_text, "Spent ${MoneyFormatter.formatPaiseToRupees(totalSpentPaise)}")
                         }
 
-                        views.setTextViewText(R.id.tv_widget_spent_text, "Spent ${MoneyFormatter.formatPaiseToRupees(totalSpentPaise)}")
-
+                        val paceFraction = today.dayOfMonth.toFloat() / daysInMonth.toFloat()
                         if (totalBudgetPaise > 0L) {
-                            views.setProgressBar(R.id.pb_widget_budget, 100, progressPercent, false)
-                            views.setTextViewText(R.id.tv_widget_budget_caption, "Monthly Budget: ${MoneyFormatter.formatPaiseToRupees(totalBudgetPaise)}")
+                            val progressFraction = (totalSpentPaise.toFloat() / totalBudgetPaise.toFloat()).coerceIn(0f, 1f)
+                            val barColor = when {
+                                isOverBudget -> android.graphics.Color.parseColor("#FF5252")
+                                progressPercent >= 80 -> android.graphics.Color.parseColor("#FFA726")
+                                else -> android.graphics.Color.parseColor("#00E676")
+                            }
+                            views.setImageViewBitmap(
+                                R.id.iv_widget_budget_bar,
+                                WidgetProgressRenderer.renderHorizontalBar(
+                                    progressFraction = progressFraction,
+                                    fillColor = barColor,
+                                    paceFraction = paceFraction
+                                )
+                            )
+                            views.setTextViewText(
+                                R.id.tv_widget_budget_caption,
+                                if (isPrivacy) "Monthly Budget: ₹ •••••" else "Monthly Budget: ${MoneyFormatter.formatPaiseToRupees(totalBudgetPaise)}"
+                            )
                             if (isOverBudget) {
-                                views.setTextViewText(R.id.tv_widget_budget_status, "${MoneyFormatter.formatPaiseToRupees(kotlin.math.abs(remainingPaise))} Over")
+                                views.setTextViewText(
+                                    R.id.tv_widget_budget_status,
+                                    if (isPrivacy) "Over" else "${MoneyFormatter.formatPaiseToRupees(kotlin.math.abs(remainingPaise))} Over"
+                                )
                                 views.setTextColor(R.id.tv_widget_budget_status, android.graphics.Color.parseColor("#FF5252"))
                             } else {
-                                views.setTextViewText(R.id.tv_widget_budget_status, "${MoneyFormatter.formatPaiseToRupees(remainingPaise)} Left")
+                                views.setTextViewText(
+                                    R.id.tv_widget_budget_status,
+                                    if (isPrivacy) "On Track" else "${MoneyFormatter.formatPaiseToRupees(remainingPaise)} Left"
+                                )
                                 views.setTextColor(R.id.tv_widget_budget_status, android.graphics.Color.parseColor("#00E676"))
                             }
                         } else {
-                            views.setProgressBar(R.id.pb_widget_budget, 100, 0, false)
+                            views.setImageViewBitmap(
+                                R.id.iv_widget_budget_bar,
+                                WidgetProgressRenderer.renderHorizontalBar(
+                                    progressFraction = 0f,
+                                    fillColor = android.graphics.Color.parseColor("#56B4E9"),
+                                    paceFraction = paceFraction
+                                )
+                            )
                             views.setTextViewText(R.id.tv_widget_budget_status, DateTimeUtils.formatMonthYear(today.year, today.monthValue))
                             views.setTextViewText(R.id.tv_widget_budget_caption, "No budget limit configured")
                         }

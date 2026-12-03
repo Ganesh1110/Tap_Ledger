@@ -106,30 +106,46 @@ class MonthProgressWidgetProvider : AppWidgetProvider() {
                         else -> Color.parseColor("#00E676")
                     }
 
+                    val progressFraction = if (budgetPaise > 0L) {
+                        (spentPaise.toFloat() / budgetPaise.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+                    val paceFraction = today.dayOfMonth.toFloat() / today.lengthOfMonth().toFloat()
+
                     for (widgetId in appWidgetIds) {
                         val views = RemoteViews(context.packageName, R.layout.widget_month_progress)
                         views.setTextViewText(R.id.tv_month_title, monthTitle)
-                        views.setTextViewText(R.id.tv_month_percent, "$percent%")
+                        views.setTextViewText(R.id.tv_month_percent, "$percent% used")
                         views.setTextColor(R.id.tv_month_percent, statusColor)
-                        views.setProgressBar(R.id.pb_month_progress, 100, percent, false)
+                        views.setImageViewBitmap(
+                            R.id.iv_month_progress_bar,
+                            WidgetProgressRenderer.renderHorizontalBar(
+                                progressFraction = progressFraction,
+                                fillColor = statusColor,
+                                paceFraction = paceFraction
+                            )
+                        )
 
                         views.setTextViewText(
                             R.id.tv_month_spent,
-                            if (isPrivacy) "Spent ₹ ••••" else "Spent ${MoneyFormatter.formatPaiseToRupees(spentPaise)}"
+                            if (isPrivacy) "₹ ••••" else MoneyFormatter.formatPaiseToRupees(spentPaise)
+                        )
+                        views.setTextViewText(
+                            R.id.tv_month_remaining_label,
+                            if (isOver) "OVER BY" else "REMAINING"
                         )
                         views.setTextViewText(
                             R.id.tv_month_remaining,
                             when {
-                                isPrivacy -> "₹ •••• left"
+                                isPrivacy -> "₹ ••••"
                                 budgetPaise <= 0L -> "No budget"
-                                isOver -> "${MoneyFormatter.formatPaiseToRupees(abs(remainingPaise))} over"
-                                else -> "${MoneyFormatter.formatPaiseToRupees(remainingPaise)} left"
+                                isOver -> MoneyFormatter.formatPaiseToRupees(abs(remainingPaise))
+                                else -> MoneyFormatter.formatPaiseToRupees(remainingPaise)
                             }
                         )
                         views.setTextColor(R.id.tv_month_remaining, statusColor)
                         views.setTextViewText(
                             R.id.tv_month_budget_total,
-                            if (isPrivacy) "Budget: ₹ ••••" else "Budget: ${MoneyFormatter.formatPaiseToRupees(budgetPaise)}"
+                            if (isPrivacy) "Budget: ₹ •••• • White line = pace" else "Budget: ${MoneyFormatter.formatPaiseToRupees(budgetPaise)} • White line = pace"
                         )
 
                         val openIntent = Intent(context, MainActivity::class.java).apply {
