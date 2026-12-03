@@ -7,14 +7,19 @@ import com.tapledger.core.database.dao.BudgetPeriodDao
 import com.tapledger.core.database.dao.CategoryDao
 import com.tapledger.core.database.dao.LoanDao
 import com.tapledger.core.database.dao.MonthCloseDao
+import com.tapledger.core.database.dao.RecurringCommitmentDao
 import com.tapledger.core.database.dao.TransactionAllocationDao
 import com.tapledger.core.database.dao.TransactionDao
 import com.tapledger.core.database.entity.BudgetPeriodEntity
+import com.tapledger.core.model.AccountType
 import com.tapledger.core.model.BudgetPeriodStatus
 import com.tapledger.core.util.DateTimeUtils
 import com.tapledger.data.repository.BudgetRepository
 import com.tapledger.data.repository.TransactionRepository
+import com.tapledger.domain.calculator.AccountBalanceCalculator
 import com.tapledger.domain.calculator.BudgetCalculator
+import com.tapledger.domain.calculator.CashFlowForecastCalculator
+import com.tapledger.widget.CreditCardDueCalculator
 import com.tapledger.ui.charts.builder.BudgetChartBuilder
 import com.tapledger.ui.charts.builder.DashboardChartBuilder
 import com.tapledger.ui.charts.builder.InsightsChartBuilder
@@ -40,7 +45,8 @@ class InsightsViewModel @Inject constructor(
     private val transactionAllocationDao: TransactionAllocationDao,
     private val loanDao: LoanDao,
     private val categoryDao: CategoryDao,
-    private val accountDao: AccountDao
+    private val accountDao: AccountDao,
+    private val recurringCommitmentDao: RecurringCommitmentDao
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(InsightsUiState())
@@ -190,10 +196,48 @@ class InsightsViewModel @Inject constructor(
                     val acc = accountDao.getById(loan.accountId)
                     if (acc != null) {
                         val txs = transactionDao.getBalanceTransactionsForAccount(acc.id, 0L)
-                        val summary = com.tapledger.domain.calculator.AccountBalanceCalculator.calculateAccountBalance(acc, txs, asOfEpochMillis = nowIST)
+                        val summary = AccountBalanceCalculator.calculateAccountBalance(acc, txs, asOfEpochMillis = nowIST)
                         kotlin.math.abs(summary.currentBalancePaise)
                     } else loan.principalPaise
                 }
+            }
+
+            val cashFlowForecast = withContext(Dispatchers.Default) {
+                val today = java.time.LocalDate.now(DateTimeUtils.IST_ZONE)
+                val activeAccounts = accountDao.getAllAccountsSync().filter { it.isActive }
+                var liquidBalancePaise = 0L
+                val cardDues = mutableListOf<com.tapledger.widget.CreditCardDueInfo>()
+
+                for (acc in activeAccounts) {
+                    val accTxs = transactionDao.getBalanceTransactionsForAccount(acc.id, 0L)
+                    val balSummary = AccountBalanceCalculator.calculateAccountBalance(acc, accTxs, asOfEpochMillis = nowIST)
+                    when (acc.type) {
+                        AccountType.BANK, AccountType.CASH, AccountType.WALLET -> {
+                            liquidBalancePaise += balSummary.currentBalancePaise
+                        }
+                        AccountType.CREDIT_CARD -> {
+                            cardDues.add(CreditCardDueCalculator.computeDueInfo(acc, balSummary, today))
+                        }
+                        AccountType.INVESTMENT, AccountType.LOAN -> Unit
+                    }
+                }
+
+                val activeCommitments = recurringCommitmentDao.getAllActiveSync()
+                val monthStartEpoch = today.withDayOfMonth(1).atStartOfDay(DateTimeUtils.IST_ZONE).toInstant().toEpochMilli()
+                val monthEndEpoch = today.plusMonths(1).withDayOfMonth(1).atStartOfDay(DateTimeUtils.IST_ZONE).toInstant().toEpochMilli()
+                val currentMonthTxs = transactionDao.getTransactionsInPeriod(monthStartEpoch, monthEndEpoch)
+                val trailingStartEpoch = today.minusDays(30).atStartOfDay(DateTimeUtils.IST_ZONE).toInstant().toEpochMilli()
+                val trailingTxs = transactionDao.getTransactionsInPeriod(trailingStartEpoch, nowIST + 1L)
+
+                CashFlowForecastCalculator.calculate(
+                    currentLiquidBalancePaise = liquidBalancePaise,
+                    today = today,
+                    zoneId = DateTimeUtils.IST_ZONE,
+                    activeCommitments = activeCommitments,
+                    creditCardDues = cardDues,
+                    currentMonthTransactions = currentMonthTxs,
+                    trailingTransactions = trailingTxs
+                )
             }
 
             _uiState.update {
@@ -201,6 +245,7 @@ class InsightsViewModel @Inject constructor(
                     allPeriods = periods,
                     selectedPeriod = selectedPeriod,
                     cashFlowTrendState = cashFlowTrend,
+                    cashFlowForecast = cashFlowForecast,
                     topMerchantsState = topMerchants,
                     totalInterestPaidPaise = totalInterestPaid,
                     debtToIncomeBp = dtiBp,

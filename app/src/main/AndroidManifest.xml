@@ -137,6 +137,10 @@
                 android:resource="@xml/month_progress_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".service.CaptureNotificationActionReceiver"
+            android:exported="false" />
+
         <service
             android:name=".service.FinancialNotificationListenerService"
             android:label="@string/app_name"

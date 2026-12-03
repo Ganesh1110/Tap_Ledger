@@ -61,6 +61,7 @@ import com.tapledger.core.model.MoneyFormatter
 import com.tapledger.core.util.DateTimeUtils
 import com.tapledger.ui.screens.categories.components.CategoryDonutCard
 import com.tapledger.ui.screens.dashboard.components.DashboardSixPeriodTrendCard
+import com.tapledger.ui.screens.insights.components.CashFlowForecastCard
 import com.tapledger.ui.screens.insights.components.DebtToIncomeInsightsCard
 import com.tapledger.ui.screens.insights.components.TopMerchantsCard
 import com.tapledger.ui.screens.transactions.components.SpendingHeatmapCard
@@ -143,7 +144,12 @@ fun InsightsScreen(
                 ) {
                     when (state.selectedTab) {
                         0 -> {
-                            // Tab 0: Cash Flow Trend (12 periods) & Debt/Loan Insights
+                            // Tab 0: End-of-Month Cash-Flow Forecast, 12-Period Trend & Debt/Loan Insights
+                            state.cashFlowForecast?.let { forecast ->
+                                CashFlowForecastCard(forecast = forecast)
+                                Spacer(modifier = Modifier.height(Spacing.md))
+                            }
+
                             DashboardSixPeriodTrendCard(
                                 trendState = state.cashFlowTrendState,
                                 title = "12-Period Cash Flow",

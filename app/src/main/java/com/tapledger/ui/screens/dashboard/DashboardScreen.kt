@@ -148,6 +148,7 @@ fun DashboardScreen(
     onNavigateToSetup: () -> Unit,
     onNavigateToCategories: () -> Unit,
     onNavigateToInsights: () -> Unit = {},
+    onNavigateToMonthClose: () -> Unit = {},
     onNavigateToAppLockSettings: () -> Unit = {},
     onNavigateToAiSettings: () -> Unit = {},
     onNavigateToMerchantRules: () -> Unit = {},
@@ -829,6 +830,8 @@ fun DashboardScreen(
             if (showSettingsMenu) {
                 SettingsBottomSheet(
                     onDismissRequest = { showSettingsMenu = false },
+                    onNavigateToInsights = onNavigateToInsights,
+                    onNavigateToMonthClose = onNavigateToMonthClose,
                     onNavigateToSetup = onNavigateToSetup,
                     onNavigateToBackup = onNavigateToBackup,
                     onNavigateToAppLockSettings = onNavigateToAppLockSettings,

@@ -9,17 +9,11 @@ import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
 import com.tapledger.R
-import com.tapledger.core.database.dao.AccountDao
-import com.tapledger.core.database.dao.CategoryDao
 import com.tapledger.core.database.dao.TransactionDao
-import com.tapledger.core.model.AccountType
 import com.tapledger.core.model.BudgetBucket
 import com.tapledger.core.model.MoneyFormatter
-import com.tapledger.core.model.TransactionKind
-import com.tapledger.core.model.TransactionStatus
 import com.tapledger.core.security.PrivacyModeManager
-import com.tapledger.data.repository.MerchantRepository
-import com.tapledger.data.repository.TransactionRepository
+import com.tapledger.service.QuickCategorizeHandler
 import com.tapledger.ui.MainActivity
 import com.tapledger.ui.navigation.Screen
 import dagger.hilt.EntryPoint
@@ -37,10 +31,7 @@ class PendingInboxWidgetProvider : AppWidgetProvider() {
     @InstallIn(SingletonComponent::class)
     interface PendingInboxWidgetEntryPoint {
         fun transactionDao(): TransactionDao
-        fun categoryDao(): CategoryDao
-        fun accountDao(): AccountDao
-        fun transactionRepository(): TransactionRepository
-        fun merchantRepository(): MerchantRepository
+        fun quickCategorizeHandler(): QuickCategorizeHandler
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -136,45 +127,9 @@ class PendingInboxWidgetProvider : AppWidgetProvider() {
                     context.applicationContext,
                     PendingInboxWidgetEntryPoint::class.java
                 )
-                val transactionDao = entryPoint.transactionDao()
-                val categoryDao = entryPoint.categoryDao()
-                val accountDao = entryPoint.accountDao()
-                val transactionRepository = entryPoint.transactionRepository()
-                val merchantRepository = entryPoint.merchantRepository()
-
-                val tx = transactionDao.getById(txId) ?: return
-                if (tx.status != TransactionStatus.PENDING) return
-
-                if (tx.accountId == null) {
-                    val activeAccounts = accountDao.getAllAccountsSync().filter { it.isActive }
-                    val defaultAccount = activeAccounts.firstOrNull {
-                        !it.isSavings && it.type != AccountType.INVESTMENT
-                    } ?: activeAccounts.firstOrNull() ?: return
-                    transactionRepository.assignAccount(txId, defaultAccount.id)
-                }
-
-                if (tx.kind == TransactionKind.INCOME || tx.kind == TransactionKind.INTEREST_EARNED) {
-                    transactionRepository.confirmTransaction(txId, "Confirmed via Pending Inbox Widget")
-                    return
-                }
-
-                val activeCategories = categoryDao.getAllCategoriesSync().filter { it.isActive }
-                val suggestedId = merchantRepository.findSmartMatch(tx.merchantRaw)
-                    ?: merchantRepository.getSuggestedCategoryId(tx.merchantRaw)
-
-                val chosenCategory = activeCategories.firstOrNull {
-                    it.id == suggestedId && it.defaultBucket == targetBucket
-                } ?: activeCategories.firstOrNull {
-                    it.defaultBucket == targetBucket
-                } ?: return
-
-                tx.merchantRaw?.takeIf { it.isNotBlank() }?.let { merchant ->
-                    merchantRepository.rememberMerchantCategory(merchant, chosenCategory.id)
-                }
-
-                transactionRepository.splitTransaction(
-                    transactionId = txId,
-                    allocations = listOf(chosenCategory.id to tx.amountPaise),
+                entryPoint.quickCategorizeHandler().categorizeByBucket(
+                    txId = txId,
+                    targetBucket = targetBucket,
                     reason = "Categorized via Pending Inbox Widget"
                 )
             } catch (_: Exception) {

@@ -99,6 +99,13 @@ fun MonthCloseScreen(
         }
     }
 
+    LaunchedEffect(state.statusMessage) {
+        state.statusMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearStatusMessage()
+        }
+    }
+
     val summary = state.summary
     val isClosed = summary?.period?.status == BudgetPeriodStatus.CLOSED
     val isChecklistPassed = true // Pre-close checks passed
@@ -327,6 +334,24 @@ fun MonthCloseScreen(
                         com.tapledger.ui.screens.monthclose.components.AdvanceRolloverCard(
                             rolloverState = state.advanceRolloverState
                         )
+                    }
+
+                    state.autopilotResult?.takeIf { it.suggestions.isNotEmpty() }?.let { autopilot ->
+                        item(key = "budget_autopilot_header") {
+                            SectionHeader(
+                                title = "Next Month Budget Autopilot",
+                                subtitle = "Trailing 3–6 month average recommendations"
+                            )
+                        }
+                        item(key = "budget_autopilot_card") {
+                            com.tapledger.ui.screens.monthclose.components.BudgetAutopilotCard(
+                                result = autopilot,
+                                isApplied = state.autopilotApplied,
+                                onApplySuggestions = { selectedIds ->
+                                    viewModel.applyAutopilotSuggestions(selectedIds)
+                                }
+                            )
+                        }
                     }
 
                     items(

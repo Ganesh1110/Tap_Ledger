@@ -295,7 +295,8 @@ class FinancialNotificationListenerService : NotificationListenerService() {
             null
         }
 
-        val notification = NotificationCompat.Builder(this, channelId)
+        val notificationId = parsed.sourceFingerprint.hashCode()
+        val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .apply {
                 if (largeIcon != null) setLargeIcon(largeIcon)
@@ -310,8 +311,49 @@ class FinancialNotificationListenerService : NotificationListenerService() {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
-            .build()
 
-        notificationManager.notify(parsed.sourceFingerprint.hashCode(), notification)
+        val isActionableSpend = result.transactionId > 0L &&
+            parsed.kind != com.tapledger.core.model.TransactionKind.INCOME &&
+            parsed.kind != com.tapledger.core.model.TransactionKind.INTEREST_EARNED
+
+        if (isActionableSpend) {
+            listOf(
+                com.tapledger.core.model.BudgetBucket.NEEDS to "Needs",
+                com.tapledger.core.model.BudgetBucket.WANTS to "Wants",
+                com.tapledger.core.model.BudgetBucket.SAVINGS to "Savings"
+            ).forEach { (bucket, label) ->
+                builder.addAction(
+                    0,
+                    label,
+                    buildCaptureBucketPendingIntent(
+                        txId = result.transactionId,
+                        bucket = bucket,
+                        notificationId = notificationId
+                    )
+                )
+            }
+        }
+
+        notificationManager.notify(notificationId, builder.build())
+    }
+
+    private fun buildCaptureBucketPendingIntent(
+        txId: Long,
+        bucket: com.tapledger.core.model.BudgetBucket,
+        notificationId: Int
+    ): PendingIntent {
+        val actionIntent = Intent(this, CaptureNotificationActionReceiver::class.java).apply {
+            action = CaptureNotificationActionReceiver.ACTION_CATEGORIZE_CAPTURE
+            putExtra(CaptureNotificationActionReceiver.EXTRA_TRANSACTION_ID, txId)
+            putExtra(CaptureNotificationActionReceiver.EXTRA_BUCKET, bucket.name)
+            putExtra(CaptureNotificationActionReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+        }
+        val requestCode = (txId.toInt() * 31) + bucket.ordinal
+        return PendingIntent.getBroadcast(
+            this,
+            requestCode,
+            actionIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
     }
 }

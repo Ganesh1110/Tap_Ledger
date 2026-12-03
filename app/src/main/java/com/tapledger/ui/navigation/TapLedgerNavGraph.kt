@@ -43,6 +43,7 @@ sealed class Screen(val route: String) {
     object Setup : Screen("setup")
     object CategoryManagement : Screen("categories")
     object Insights : Screen("insights")
+    object MonthClose : Screen("month_close")
     object Onboarding : Screen("onboarding")
     object MpinSetup : Screen("mpin_setup")
     object AppLockSettings : Screen("app_lock_settings")
@@ -91,6 +92,7 @@ fun TapLedgerNavGraph(
                 onNavigateToSetup = { navController.navigate(Screen.Setup.route) },
                 onNavigateToCategories = { navController.navigate(Screen.CategoryManagement.route) },
                 onNavigateToInsights = { navController.navigate(Screen.Insights.route) },
+                onNavigateToMonthClose = { navController.navigate(Screen.MonthClose.route) },
                 onNavigateToAppLockSettings = { navController.navigate(Screen.AppLockSettings.route) },
                 onNavigateToAiSettings = { navController.navigate(Screen.AiSettings.route) },
                 onNavigateToMerchantRules = { navController.navigate(Screen.MerchantRules.route) },
@@ -153,6 +155,11 @@ fun TapLedgerNavGraph(
         }
         composable(Screen.Insights.route) {
             InsightsScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+        composable(Screen.MonthClose.route) {
+            com.tapledger.ui.screens.monthclose.MonthCloseScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }

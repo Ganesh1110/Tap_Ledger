@@ -7,10 +7,13 @@ import com.tapledger.core.database.dao.MonthCloseDao
 import com.tapledger.core.database.dao.TransactionAllocationDao
 import com.tapledger.core.database.dao.TransactionDao
 import com.tapledger.core.database.entity.MonthCloseEntity
+import com.tapledger.domain.calculator.BudgetAutopilotCalculator
+import com.tapledger.domain.calculator.BudgetAutopilotResult
 import com.tapledger.domain.calculator.BudgetCalculator
 import com.tapledger.domain.model.BudgetPeriodSummary
 import com.tapledger.domain.monthclose.MonthCloseEngine
 import kotlinx.coroutines.flow.Flow
+import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -58,4 +61,20 @@ class MonthCloseRepository @Inject constructor(
     ): Long = monthCloseEngine.closeMonth(summary.period.id, reconciliationStatus, overrideReason)
 
     suspend fun reopenMonth(periodId: Long) = monthCloseEngine.reopenMonth(periodId)
+
+    suspend fun getBudgetAutopilotPreview(currentSummary: BudgetPeriodSummary): BudgetAutopilotResult {
+        val currentYm = YearMonth.of(currentSummary.period.year, currentSummary.period.month)
+        val priorSummaries = mutableListOf<BudgetPeriodSummary>()
+        for (offset in 1 until BudgetAutopilotCalculator.MAX_TRAILING_MONTHS) {
+            val ym = currentYm.minusMonths(offset.toLong())
+            val prior = getPeriodSummary(ym.year, ym.monthValue)
+            if (prior != null) {
+                priorSummaries.add(prior)
+            }
+        }
+        return BudgetAutopilotCalculator.calculate(
+            currentSummary = currentSummary,
+            priorSummariesMostRecentFirst = priorSummaries
+        )
+    }
 }

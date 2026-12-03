@@ -1,6 +1,7 @@
 package com.tapledger.ui.screens.monthclose
 
 import com.tapledger.core.database.entity.MonthCloseEntity
+import com.tapledger.domain.calculator.BudgetAutopilotResult
 import com.tapledger.domain.model.BudgetPeriodSummary
 import com.tapledger.ui.charts.model.AdvanceRolloverChartModel
 import com.tapledger.ui.charts.model.ChartState
@@ -20,5 +21,8 @@ data class MonthCloseUiState(
     val pendingCount: Int = 0,
     val advanceRolloverState: ChartState<AdvanceRolloverChartModel> = ChartState.Loading,
     val savingsSummary: SavingsChecklistSummary? = null,
+    val autopilotResult: BudgetAutopilotResult? = null,
+    val autopilotApplied: Boolean = false,
+    val statusMessage: String? = null,
     val errorMessage: String? = null
 )

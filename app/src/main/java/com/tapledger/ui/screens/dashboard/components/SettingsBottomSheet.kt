@@ -18,10 +18,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -63,6 +65,8 @@ private data class SettingItem(
 @Composable
 fun SettingsBottomSheet(
     onDismissRequest: () -> Unit,
+    onNavigateToInsights: () -> Unit = {},
+    onNavigateToMonthClose: () -> Unit = {},
     onNavigateToSetup: () -> Unit,
     onNavigateToBackup: () -> Unit,
     onNavigateToAppLockSettings: () -> Unit,
@@ -79,6 +83,28 @@ fun SettingsBottomSheet(
     val errorColor = MaterialTheme.colorScheme.error
 
     val settingItems = listOfNotNull(
+        SettingItem(
+            title = "Financial Insights & Forecast",
+            subtitle = "End-of-month cash-flow forecast, trends & categories",
+            icon = Icons.AutoMirrored.Filled.TrendingUp,
+            iconTint = primaryColor,
+            iconBgColor = primaryColor.copy(alpha = 0.12f),
+            onClick = {
+                onDismissRequest()
+                onNavigateToInsights()
+            }
+        ),
+        SettingItem(
+            title = "Month Close & Budget Autopilot",
+            subtitle = "Close period, carry-forward & next month suggestions",
+            icon = Icons.Default.DateRange,
+            iconTint = secondaryColor,
+            iconBgColor = secondaryColor.copy(alpha = 0.12f),
+            onClick = {
+                onDismissRequest()
+                onNavigateToMonthClose()
+            }
+        ),
         SettingItem(
             title = "Smart Merchant Rules",
             subtitle = "Manage learned auto-categorization rules",
