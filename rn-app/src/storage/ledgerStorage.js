@@ -60,6 +60,8 @@ export async function saveOnboardingSetup({
     ],
     allocations,
     transactions: [],
+    commitments: [],
+    closedPeriods: [],
     onboardedAt: now,
   };
 
@@ -77,6 +79,8 @@ export async function loadLedgerState() {
     accounts: parsed.accounts || [],
     allocations: parsed.allocations || {},
     transactions: parsed.transactions || [],
+    commitments: parsed.commitments || [],
+    closedPeriods: parsed.closedPeriods || [],
     onboardedAt: parsed.onboardedAt || Date.now(),
   };
 }
@@ -117,6 +121,56 @@ export async function addAccountToLedger(account) {
     accounts: [...current.accounts, newAcc],
   };
   return saveLedgerState(nextState);
+}
+
+export async function addCommitmentToLedger(commitment) {
+  const current = await loadLedgerState();
+  if (!current) return null;
+  const newCommitment = {
+    id: Date.now(),
+    active: true,
+    createdAt: Date.now(),
+    ...commitment,
+  };
+  return saveLedgerState({
+    ...current,
+    commitments: [...current.commitments, newCommitment],
+  });
+}
+
+export async function applyAutopilotAllocationsInLedger(updatesMap) {
+  const current = await loadLedgerState();
+  if (!current) return null;
+  return saveLedgerState({
+    ...current,
+    allocations: {
+      ...current.allocations,
+      ...updatesMap,
+    },
+  });
+}
+
+export async function closeMonthInLedger({ year, month, summary }) {
+  const current = await loadLedgerState();
+  if (!current) return null;
+  const alreadyClosed = current.closedPeriods.some(
+    p => p.year === year && p.month === month,
+  );
+  if (alreadyClosed) return current;
+  return saveLedgerState({
+    ...current,
+    closedPeriods: [
+      ...current.closedPeriods,
+      {
+        year,
+        month,
+        closedAt: Date.now(),
+        totalIncomePaise: summary.incomePaise,
+        totalBudgetedPaise: summary.totalBudgetedPaise,
+        totalSpentPaise: summary.totalSpentPaise,
+      },
+    ],
+  });
 }
 
 export async function resetOnboardingState() {

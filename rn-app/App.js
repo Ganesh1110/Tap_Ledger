@@ -11,12 +11,17 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AccountsScreen from './src/screens/AccountsScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
+import InsightsScreen from './src/screens/InsightsScreen';
 import ManualEntryModal from './src/screens/ManualEntryModal';
+import MonthCloseScreen from './src/screens/MonthCloseScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import TransactionsScreen from './src/screens/TransactionsScreen';
 import {
   addAccountToLedger,
+  addCommitmentToLedger,
   addTransactionToLedger,
+  applyAutopilotAllocationsInLedger,
+  closeMonthInLedger,
   isOnboardingComplete,
   loadLedgerState,
   resetOnboardingState,
@@ -25,8 +30,10 @@ import { DarkColors, LightColors } from './src/theme/colors';
 
 const TABS = [
   { key: 'home', label: 'Home' },
-  { key: 'transactions', label: 'Transactions' },
+  { key: 'transactions', label: 'Txns' },
   { key: 'accounts', label: 'Accounts' },
+  { key: 'insights', label: 'Insights' },
+  { key: 'monthclose', label: 'Close' },
 ];
 
 export default function App() {
@@ -104,6 +111,21 @@ export default function App() {
     if (nextState) setLedgerState(nextState);
   };
 
+  const handleAddCommitment = async commitment => {
+    const nextState = await addCommitmentToLedger(commitment);
+    if (nextState) setLedgerState(nextState);
+  };
+
+  const handleApplyAutopilot = async updatesMap => {
+    const nextState = await applyAutopilotAllocationsInLedger(updatesMap);
+    if (nextState) setLedgerState(nextState);
+  };
+
+  const handleCloseMonth = async payload => {
+    const nextState = await closeMonthInLedger(payload);
+    if (nextState) setLedgerState(nextState);
+  };
+
   if (loading) {
     return (
       <SafeAreaProvider>
@@ -156,6 +178,25 @@ export default function App() {
             transactions={ledgerState.transactions}
             isPrivacy={isPrivacy}
             onAddAccount={handleAddAccount}
+          />
+        )}
+        {activeTab === 'insights' && (
+          <InsightsScreen
+            ledgerState={ledgerState}
+            selectedYear={selectedYear}
+            selectedMonth={selectedMonth}
+            isPrivacy={isPrivacy}
+            onAddCommitment={handleAddCommitment}
+          />
+        )}
+        {activeTab === 'monthclose' && (
+          <MonthCloseScreen
+            ledgerState={ledgerState}
+            selectedYear={selectedYear}
+            selectedMonth={selectedMonth}
+            isPrivacy={isPrivacy}
+            onApplyAutopilot={handleApplyAutopilot}
+            onCloseMonth={handleCloseMonth}
           />
         )}
       </View>
