@@ -49,6 +49,7 @@ export default function InsightsScreen({
         month: selectedMonth,
         incomePaise: ledgerState.incomePaise,
         allocations: ledgerState.allocations,
+        categories: ledgerState.categories,
         transactions: ledgerState.transactions,
       }),
     [selectedYear, selectedMonth, ledgerState],

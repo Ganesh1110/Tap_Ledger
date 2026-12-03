@@ -30,6 +30,7 @@ export default function DashboardScreen({
   onNextMonth,
   onTogglePrivacy,
   onOpenManualEntry,
+  onOpenCategories,
   onResetOnboarding,
 }) {
   const scheme = useColorScheme();
@@ -51,6 +52,7 @@ export default function DashboardScreen({
         month: selectedMonth,
         incomePaise: ledgerState.incomePaise,
         allocations: ledgerState.allocations,
+        categories: ledgerState.categories,
         transactions: ledgerState.transactions,
       }),
     [selectedYear, selectedMonth, ledgerState],
@@ -78,6 +80,9 @@ export default function DashboardScreen({
         </View>
 
         <View style={styles.headerActions}>
+          <Pressable onPress={onOpenCategories} style={styles.pillBtn}>
+            <Text style={styles.pillBtnText}>Categories</Text>
+          </Pressable>
           <Pressable onPress={onTogglePrivacy} style={styles.pillBtn}>
             <Text style={styles.pillBtnText}>{isPrivacy ? 'Show' : 'Hide'}</Text>
           </Pressable>

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AccountsScreen from './src/screens/AccountsScreen';
+import CategoryManagementScreen from './src/screens/CategoryManagementScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
 import InsightsScreen from './src/screens/InsightsScreen';
 import ManualEntryModal from './src/screens/ManualEntryModal';
@@ -18,6 +19,7 @@ import OnboardingScreen from './src/screens/OnboardingScreen';
 import TransactionsScreen from './src/screens/TransactionsScreen';
 import {
   addAccountToLedger,
+  addCategoryToLedger,
   addCommitmentToLedger,
   addTransactionToLedger,
   applyAutopilotAllocationsInLedger,
@@ -25,6 +27,7 @@ import {
   isOnboardingComplete,
   loadLedgerState,
   resetOnboardingState,
+  updateCategoryInLedger,
 } from './src/storage/ledgerStorage';
 import { DarkColors, LightColors } from './src/theme/colors';
 
@@ -49,6 +52,7 @@ export default function App() {
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
   const [isPrivacy, setIsPrivacy] = useState(false);
   const [showManualEntry, setShowManualEntry] = useState(false);
+  const [showCategories, setShowCategories] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -126,6 +130,16 @@ export default function App() {
     if (nextState) setLedgerState(nextState);
   };
 
+  const handleAddCategory = async category => {
+    const nextState = await addCategoryToLedger(category);
+    if (nextState) setLedgerState(nextState);
+  };
+
+  const handleUpdateCategory = async (categoryId, patch) => {
+    const nextState = await updateCategoryInLedger(categoryId, patch);
+    if (nextState) setLedgerState(nextState);
+  };
+
   if (loading) {
     return (
       <SafeAreaProvider>
@@ -161,6 +175,7 @@ export default function App() {
             onNextMonth={handleNextMonth}
             onTogglePrivacy={() => setIsPrivacy(p => !p)}
             onOpenManualEntry={() => setShowManualEntry(true)}
+            onOpenCategories={() => setShowCategories(true)}
             onResetOnboarding={handleReset}
           />
         )}
@@ -168,6 +183,7 @@ export default function App() {
           <TransactionsScreen
             transactions={ledgerState.transactions}
             accounts={ledgerState.accounts}
+            categories={ledgerState.categories}
             isPrivacy={isPrivacy}
             onOpenManualEntry={() => setShowManualEntry(true)}
           />
@@ -234,8 +250,17 @@ export default function App() {
       <ManualEntryModal
         visible={showManualEntry}
         accounts={ledgerState.accounts}
+        categories={ledgerState.categories}
         onClose={() => setShowManualEntry(false)}
         onSaveTransaction={handleSaveTransaction}
+      />
+
+      <CategoryManagementScreen
+        visible={showCategories}
+        categories={ledgerState.categories}
+        onClose={() => setShowCategories(false)}
+        onAddCategory={handleAddCategory}
+        onUpdateCategory={handleUpdateCategory}
       />
       </SafeAreaView>
     </SafeAreaProvider>

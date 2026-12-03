@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AdvancePolicy, DEFAULT_CATEGORIES } from '../data/referenceCategories';
 
 const KEYS = {
   ONBOARDING_DONE: '@tapledger/onboarding_done',
@@ -59,6 +60,7 @@ export async function saveOnboardingSetup({
       })),
     ],
     allocations,
+    categories: DEFAULT_CATEGORIES.map(c => ({ ...c })),
     transactions: [],
     commitments: [],
     closedPeriods: [],
@@ -78,6 +80,10 @@ export async function loadLedgerState() {
     incomePaise: parsed.incomePaise || 0,
     accounts: parsed.accounts || [],
     allocations: parsed.allocations || {},
+    categories:
+      Array.isArray(parsed.categories) && parsed.categories.length > 0
+        ? parsed.categories
+        : DEFAULT_CATEGORIES.map(c => ({ ...c })),
     transactions: parsed.transactions || [],
     commitments: parsed.commitments || [],
     closedPeriods: parsed.closedPeriods || [],
@@ -170,6 +176,46 @@ export async function closeMonthInLedger({ year, month, summary }) {
         totalSpentPaise: summary.totalSpentPaise,
       },
     ],
+  });
+}
+
+export async function addCategoryToLedger({
+  name,
+  bucket,
+  advancePolicy = AdvancePolicy.CARRY_TO_ADVANCE,
+}) {
+  const current = await loadLedgerState();
+  if (!current) return null;
+  const nextId =
+    current.categories.reduce((max, c) => Math.max(max, c.id || 0), 0) + 1;
+  const nextOrder =
+    current.categories.reduce((max, c) => Math.max(max, c.sortOrder || 0), 0) + 1;
+  const newCategory = {
+    id: nextId,
+    name: name.trim(),
+    bucket,
+    advancePolicy,
+    sortOrder: nextOrder,
+    isActive: true,
+  };
+  return saveLedgerState({
+    ...current,
+    categories: [...current.categories, newCategory],
+    allocations: {
+      ...current.allocations,
+      [nextId]: current.allocations[nextId] || 0,
+    },
+  });
+}
+
+export async function updateCategoryInLedger(categoryId, patch) {
+  const current = await loadLedgerState();
+  if (!current) return null;
+  return saveLedgerState({
+    ...current,
+    categories: current.categories.map(c =>
+      c.id === categoryId ? { ...c, ...patch } : c,
+    ),
   });
 }
 

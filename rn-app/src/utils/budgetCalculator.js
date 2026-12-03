@@ -51,6 +51,7 @@ export function computeMonthlySummary({
   month, // 1..12
   incomePaise = 0,
   allocations = {},
+  categories = DEFAULT_CATEGORIES,
   transactions = [],
 }) {
   const monthTxs = transactions.filter(tx => {
@@ -70,7 +71,8 @@ export function computeMonthlySummary({
     }
   }
 
-  const categorySummaries = DEFAULT_CATEGORIES.map(cat => {
+  const activeCategories = (categories || DEFAULT_CATEGORIES).filter(c => c.isActive !== false);
+  const categorySummaries = activeCategories.map(cat => {
     const budgetedPaise = allocations[cat.id] || 0;
     const spentPaise = spentByCategory[cat.id] || 0;
     const remainingPaise = budgetedPaise - spentPaise;

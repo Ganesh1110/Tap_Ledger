@@ -17,6 +17,7 @@ import { parseRupeesToPaise } from '../utils/moneyFormatter';
 export default function ManualEntryModal({
   visible,
   accounts = [],
+  categories = DEFAULT_CATEGORIES,
   onClose,
   onSaveTransaction,
 }) {
@@ -24,11 +25,18 @@ export default function ManualEntryModal({
   const colors = scheme === 'dark' ? DarkColors : LightColors;
   const styles = useMemo(() => createStyles(colors), [colors]);
 
+  const activeCategories = useMemo(
+    () => (categories || DEFAULT_CATEGORIES).filter(c => c.isActive !== false),
+    [categories],
+  );
+
   const [kind, setKind] = useState('EXPENSE');
   const [amountInput, setAmountInput] = useState('');
   const [merchant, setMerchant] = useState('');
   const [selectedAccountId, setSelectedAccountId] = useState(accounts[0]?.id || null);
-  const [selectedCategoryId, setSelectedCategoryId] = useState(DEFAULT_CATEGORIES[0].id);
+  const [selectedCategoryId, setSelectedCategoryId] = useState(
+    activeCategories[0]?.id || DEFAULT_CATEGORIES[0].id,
+  );
   const [error, setError] = useState(null);
 
   const effectiveAccountId = selectedAccountId || accounts[0]?.id || null;
@@ -128,7 +136,7 @@ export default function ManualEntryModal({
             <>
               <Text style={styles.label}>Category</Text>
               <View style={styles.chipWrap}>
-                {DEFAULT_CATEGORIES.map(cat => {
+                {activeCategories.map(cat => {
                   const active = selectedCategoryId === cat.id;
                   return (
                     <Pressable

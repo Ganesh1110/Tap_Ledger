@@ -15,6 +15,7 @@ import { formatPaiseToRupees } from '../utils/moneyFormatter';
 export default function TransactionsScreen({
   transactions = [],
   accounts = [],
+  categories = DEFAULT_CATEGORIES,
   isPrivacy,
   onOpenManualEntry,
 }) {
@@ -30,8 +31,8 @@ export default function TransactionsScreen({
     [accounts],
   );
   const categoryMap = useMemo(
-    () => Object.fromEntries(DEFAULT_CATEGORIES.map(c => [c.id, c.name])),
-    [],
+    () => Object.fromEntries((categories || DEFAULT_CATEGORIES).map(c => [c.id, c.name])),
+    [categories],
   );
 
   const filtered = useMemo(() => {

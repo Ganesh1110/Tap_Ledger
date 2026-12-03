@@ -11,6 +11,7 @@ export function computeBudgetAutopilot({
   year,
   month,
   allocations = {},
+  categories = DEFAULT_CATEGORIES,
   transactions = [],
 }) {
   // Build list of up to 6 trailing (year, month) pairs ending at (year, month)
@@ -42,7 +43,8 @@ export function computeBudgetAutopilot({
 
   const monthsSampled = activeMonths.length;
 
-  const suggestions = DEFAULT_CATEGORIES.map(cat => {
+  const activeCategories = (categories || DEFAULT_CATEGORIES).filter(c => c.isActive !== false);
+  const suggestions = activeCategories.map(cat => {
     let totalSpendPaise = 0;
     for (const wm of activeMonths) {
       for (const tx of transactions) {
