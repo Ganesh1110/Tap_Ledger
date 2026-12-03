@@ -64,6 +64,22 @@ class FinancialNotificationListenerService : NotificationListenerService() {
         var lastNotificationSeenAt: Long = 0L
             internal set
 
+        private val recentSbnKeys = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Long>>()
+
+        private fun isDuplicateStatusBarNotification(sbnKey: String, signatureText: String, now: Long): Boolean {
+            val cutoff = now - 600_000L
+            val it = recentSbnKeys.entries.iterator()
+            while (it.hasNext()) {
+                if (it.next().value.second < cutoff) it.remove()
+            }
+            val prev = recentSbnKeys[sbnKey]
+            if (prev != null && prev.first == signatureText && (now - prev.second) <= 600_000L) {
+                return true
+            }
+            recentSbnKeys[sbnKey] = signatureText to now
+            return false
+        }
+
         fun requestRebindService(context: Context, forceToggleComponent: Boolean = false) {
             val isGranted = com.tapledger.core.util.PermissionUtils.isNotificationListenerGranted(context)
             if (!isGranted) {
@@ -146,6 +162,7 @@ class FinancialNotificationListenerService : NotificationListenerService() {
         lastNotificationSeenAt = DateTimeUtils.nowEpochMillis()
         val pkg = sbn.packageName ?: return
         if (pkg == packageName) return // Ignore TapLedger's own notifications
+        if ((sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return // Skip group summaries to prevent duplicate ingestion
 
         val extras = sbn.notification.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
@@ -194,6 +211,12 @@ class FinancialNotificationListenerService : NotificationListenerService() {
         }
         if (!tickerText.isNullOrBlank() && tickerText != effectiveText && tickerText != title) {
             messagesList.add(tickerText)
+        }
+
+        val now = DateTimeUtils.nowEpochMillis()
+        val dedupeSignature = "$title|$effectiveText|${messagesList.joinToString("|")}"
+        if (isDuplicateStatusBarNotification(sbn.key, dedupeSignature, now)) {
+            return
         }
 
         val event = NotificationEvent(
