@@ -8,8 +8,10 @@ import {
   useColorScheme,
   View,
 } from 'react-native';
+import { EmptyState, SemanticBadge } from '../components';
 import { DEFAULT_CATEGORIES } from '../data/referenceCategories';
-import { DarkColors, LightColors, Spacing } from '../theme/colors';
+import { DarkColors, LightColors, Radius, Spacing } from '../theme/colors';
+import { formatIstDate } from '../utils/istDate';
 import { formatPaiseToRupees } from '../utils/moneyFormatter';
 
 export default function TransactionsScreen({
@@ -18,6 +20,8 @@ export default function TransactionsScreen({
   categories = DEFAULT_CATEGORIES,
   isPrivacy,
   onOpenManualEntry,
+  onOpenPendingInbox,
+  onOpenStatementImport,
 }) {
   const scheme = useColorScheme();
   const colors = scheme === 'dark' ? DarkColors : LightColors;
@@ -25,6 +29,11 @@ export default function TransactionsScreen({
 
   const [query, setQuery] = useState('');
   const [filterKind, setFilterKind] = useState('ALL');
+
+  const pendingCount = useMemo(
+    () => transactions.filter(t => t.status === 'PENDING').length,
+    [transactions],
+  );
 
   const accountMap = useMemo(
     () => Object.fromEntries(accounts.map(a => [a.id, a.name])),
@@ -38,6 +47,7 @@ export default function TransactionsScreen({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return transactions.filter(tx => {
+      if (tx.status === 'IGNORED') return false;
       if (filterKind !== 'ALL' && tx.kind !== filterKind) return false;
       if (!q) return true;
       const merch = (tx.merchant || '').toLowerCase();
@@ -50,11 +60,20 @@ export default function TransactionsScreen({
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Transactions</Text>
-        <Pressable style={styles.addBtn} onPress={onOpenManualEntry}>
-          <Text style={styles.addBtnText}>+ Add</Text>
+        <Text style={styles.title}>Activity</Text>
+        <Pressable style={styles.importBtn} onPress={onOpenStatementImport}>
+          <Text style={styles.importBtnText}>Import CSV</Text>
         </Pressable>
       </View>
+
+      {pendingCount > 0 && (
+        <Pressable style={styles.pendingBanner} onPress={onOpenPendingInbox}>
+          <Text style={styles.pendingText}>
+            {pendingCount} pending item{pendingCount > 1 ? 's' : ''} need categorization
+          </Text>
+          <Text style={styles.pendingLink}>Triage ›</Text>
+        </Pressable>
+      )}
 
       <TextInput
         style={styles.search}
@@ -65,13 +84,18 @@ export default function TransactionsScreen({
       />
 
       <View style={styles.filterRow}>
-        {['ALL', 'EXPENSE', 'INCOME'].map(f => (
+        {[
+          { key: 'ALL', label: 'All' },
+          { key: 'EXPENSE', label: '↗ Expenses' },
+          { key: 'INCOME', label: '↙ Income' },
+          { key: 'TRANSFER', label: '⇄ Transfers' },
+        ].map(f => (
           <Pressable
-            key={f}
-            style={[styles.filterChip, filterKind === f && styles.filterActive]}
-            onPress={() => setFilterKind(f)}>
-            <Text style={[styles.filterText, filterKind === f && styles.filterTextActive]}>
-              {f === 'ALL' ? 'All' : f === 'EXPENSE' ? 'Expenses' : 'Income'}
+            key={f.key}
+            style={[styles.filterChip, filterKind === f.key && styles.filterActive]}
+            onPress={() => setFilterKind(f.key)}>
+            <Text style={[styles.filterText, filterKind === f.key && styles.filterTextActive]}>
+              {f.label}
             </Text>
           </Pressable>
         ))}
@@ -82,40 +106,68 @@ export default function TransactionsScreen({
         keyExtractor={item => String(item.id)}
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
-          <View style={styles.emptyBox}>
-            <Text style={styles.emptyTitle}>No transactions yet</Text>
-            <Text style={styles.emptySub}>
-              Tap "+ Add" to record your first expense or income.
-            </Text>
-          </View>
+          <EmptyState
+            icon="⇄"
+            title="No matching activity"
+            subtitle="Record a transaction or import a CSV statement to populate your ledger."
+            actionLabel="Log Transaction"
+            onAction={onOpenManualEntry}
+            colors={colors}
+          />
         }
         renderItem={({ item }) => {
-          const isIncome = item.direction === 'IN' || item.kind === 'INCOME';
-          const dateStr = new Date(item.occurredAt || item.createdAt).toLocaleDateString();
-          const subtitle = [
-            categoryMap[item.categoryId] || (isIncome ? 'Income' : 'Uncategorized'),
-            accountMap[item.accountId] || 'Account',
-            dateStr,
-          ].join(' · ');
+          const semType =
+            item.kind === 'TRANSFER'
+              ? 'TRANSFER'
+              : item.direction === 'IN' || item.kind === 'INCOME'
+              ? 'INCOME'
+              : 'EXPENSE';
+          const dateStr = formatIstDate(item.occurredAt || item.createdAt);
+          const accText =
+            item.kind === 'TRANSFER'
+              ? `${accountMap[item.accountId] || 'From'} → ${accountMap[item.toAccountId] || 'To'}`
+              : accountMap[item.accountId] || 'Account';
+          const catText =
+            item.kind === 'TRANSFER'
+              ? 'Transfer'
+              : item.status === 'PENDING'
+              ? 'Pending'
+              : categoryMap[item.categoryId] || (semType === 'INCOME' ? 'Income' : 'Uncategorized');
 
           return (
             <View style={styles.txCard}>
               <View style={styles.txLeft}>
                 <Text style={styles.txMerchant}>{item.merchant || 'Transaction'}</Text>
-                <Text style={styles.txSub}>{subtitle}</Text>
+                <Text style={styles.txSub}>
+                  {catText} · {accText} · {dateStr}
+                </Text>
               </View>
-              <Text
-                style={[
-                  styles.txAmount,
-                  { color: isIncome ? colors.income : colors.expense },
-                ]}>
-                {isPrivacy
-                  ? '₹ ••••'
-                  : formatPaiseToRupees(
-                      isIncome ? item.amountPaise : -item.amountPaise,
-                      { showSign: true },
-                    )}
-              </Text>
+              <View style={styles.txRight}>
+                <SemanticBadge type={semType} colors={colors} />
+                <Text
+                  style={[
+                    styles.txAmount,
+                    {
+                      color:
+                        semType === 'INCOME'
+                          ? colors.income
+                          : semType === 'TRANSFER'
+                          ? colors.transfer
+                          : colors.expense,
+                    },
+                  ]}>
+                  {isPrivacy
+                    ? '₹ ••••'
+                    : formatPaiseToRupees(
+                        semType === 'INCOME'
+                          ? item.amountPaise
+                          : semType === 'TRANSFER'
+                          ? item.amountPaise
+                          : -item.amountPaise,
+                        { showSign: semType !== 'TRANSFER' },
+                      )}
+                </Text>
+              </View>
             </View>
           );
         }}
@@ -129,39 +181,52 @@ const createStyles = colors =>
     container: { flex: 1, backgroundColor: colors.background, padding: Spacing.md, gap: Spacing.sm },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     title: { color: colors.text, fontSize: 22, fontWeight: '800' },
-    addBtn: {
-      backgroundColor: colors.primary,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: 999,
+    importBtn: {
+      backgroundColor: colors.surfaceContainer,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: Radius.pill,
     },
-    addBtnText: { color: colors.onPrimary, fontSize: 13, fontWeight: '700' },
+    importBtnText: { color: colors.text, fontSize: 12, fontWeight: '700' },
+    pendingBanner: {
+      backgroundColor: colors.warningContainer,
+      borderRadius: Radius.md,
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.xs,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    pendingText: { color: colors.text, fontSize: 13, fontWeight: '700' },
+    pendingLink: { color: colors.warning, fontSize: 13, fontWeight: '800' },
     search: {
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.outline,
-      borderRadius: 12,
+      borderRadius: Radius.md,
       paddingHorizontal: 12,
       paddingVertical: 10,
       color: colors.text,
       fontSize: 14,
     },
-    filterRow: { flexDirection: 'row', gap: Spacing.xs },
+    filterRow: { flexDirection: 'row', gap: Spacing.xs, flexWrap: 'wrap' },
     filterChip: {
-      paddingHorizontal: 12,
+      paddingHorizontal: 11,
       paddingVertical: 6,
-      borderRadius: 999,
+      borderRadius: Radius.pill,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.outline,
     },
     filterActive: { backgroundColor: colors.primaryContainer, borderColor: colors.primary },
-    filterText: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
+    filterText: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
     filterTextActive: { color: colors.onPrimaryContainer },
-    listContent: { gap: Spacing.xs, paddingBottom: 32 },
+    listContent: { gap: Spacing.xs, paddingBottom: 96 },
     txCard: {
       backgroundColor: colors.surface,
-      borderRadius: 14,
+      borderRadius: Radius.lg,
       padding: Spacing.md,
       borderWidth: 1,
       borderColor: colors.outline,
@@ -172,8 +237,6 @@ const createStyles = colors =>
     txLeft: { flex: 1, paddingRight: 8, gap: 2 },
     txMerchant: { color: colors.text, fontSize: 15, fontWeight: '700' },
     txSub: { color: colors.textMuted, fontSize: 12 },
-    txAmount: { fontSize: 15, fontWeight: '800' },
-    emptyBox: { paddingVertical: 48, alignItems: 'center', gap: 6 },
-    emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
-    emptySub: { color: colors.textMuted, fontSize: 13, textAlign: 'center' },
+    txRight: { alignItems: 'flex-end', gap: 3 },
+    txAmount: { fontSize: 14, fontWeight: '800' },
   });

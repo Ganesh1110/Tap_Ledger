@@ -11,8 +11,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DEFAULT_CATEGORIES } from '../data/referenceCategories';
-import { DarkColors, LightColors, Spacing } from '../theme/colors';
+import { DarkColors, LightColors, Radius, Spacing } from '../theme/colors';
 import { parseRupeesToPaise } from '../utils/moneyFormatter';
+
+const KINDS = [
+  { key: 'EXPENSE', label: '↗ Expense' },
+  { key: 'INCOME', label: '↙ Income' },
+  { key: 'TRANSFER', label: '⇄ Transfer' },
+];
 
 export default function ManualEntryModal({
   visible,
@@ -34,12 +40,17 @@ export default function ManualEntryModal({
   const [amountInput, setAmountInput] = useState('');
   const [merchant, setMerchant] = useState('');
   const [selectedAccountId, setSelectedAccountId] = useState(accounts[0]?.id || null);
+  const [selectedToAccountId, setSelectedToAccountId] = useState(accounts[1]?.id || null);
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     activeCategories[0]?.id || DEFAULT_CATEGORIES[0].id,
   );
   const [error, setError] = useState(null);
 
   const effectiveAccountId = selectedAccountId || accounts[0]?.id || null;
+  const effectiveToAccountId =
+    selectedToAccountId ||
+    accounts.find(a => a.id !== effectiveAccountId)?.id ||
+    null;
 
   const handleSave = async () => {
     try {
@@ -48,12 +59,26 @@ export default function ManualEntryModal({
         setError('No account available.');
         return;
       }
+      if (kind === 'TRANSFER') {
+        if (!effectiveToAccountId || effectiveToAccountId === effectiveAccountId) {
+          setError('Select a different destination account for transfer.');
+          return;
+        }
+      }
+
       await onSaveTransaction({
         kind,
         direction: kind === 'INCOME' ? 'IN' : 'OUT',
         amountPaise,
-        merchant: merchant.trim() || (kind === 'INCOME' ? 'Income' : 'Expense'),
+        merchant:
+          merchant.trim() ||
+          (kind === 'INCOME'
+            ? 'Income'
+            : kind === 'TRANSFER'
+            ? 'Account Transfer'
+            : 'Expense'),
         accountId: effectiveAccountId,
+        toAccountId: kind === 'TRANSFER' ? effectiveToAccountId : null,
         categoryId: kind === 'EXPENSE' ? selectedCategoryId : null,
         occurredAt: Date.now(),
       });
@@ -70,52 +95,80 @@ export default function ManualEntryModal({
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.topBar}>
-          <Pressable onPress={onClose}>
+          <Pressable onPress={onClose} style={styles.topAction}>
             <Text style={styles.cancelText}>Cancel</Text>
           </Pressable>
-          <Text style={styles.title}>Log Transaction</Text>
-          <Pressable onPress={handleSave}>
+          <Text style={styles.title}>Log Entry</Text>
+          <Pressable onPress={handleSave} style={styles.topActionRight}>
             <Text style={styles.saveText}>Save</Text>
           </Pressable>
         </View>
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.segmentRow}>
-            {['EXPENSE', 'INCOME'].map(k => (
-              <Pressable
-                key={k}
-                style={[styles.segmentBtn, kind === k && styles.segmentActive]}
-                onPress={() => setKind(k)}>
-                <Text style={[styles.segmentText, kind === k && styles.segmentTextActive]}>
-                  {k === 'EXPENSE' ? 'Expense' : 'Income'}
-                </Text>
-              </Pressable>
-            ))}
+            {KINDS.map(k => {
+              const active = kind === k.key;
+              return (
+                <Pressable
+                  key={k.key}
+                  style={[styles.segmentBtn, active && styles.segmentActive]}
+                  onPress={() => {
+                    setKind(k.key);
+                    setError(null);
+                  }}>
+                  <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                    {k.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
 
           <Text style={styles.label}>Amount (₹)</Text>
           <TextInput
-            style={styles.input}
+            style={styles.amountInput}
             value={amountInput}
             onChangeText={t => {
               setAmountInput(t);
               setError(null);
             }}
             keyboardType="decimal-pad"
-            placeholder="e.g. 450"
+            placeholder="0.00"
             placeholderTextColor={colors.textMuted}
           />
 
-          <Text style={styles.label}>Merchant / Description</Text>
+          <View style={styles.chipWrap}>
+            {[100, 500, 1000, 5000].map(preset => (
+              <Pressable
+                key={preset}
+                style={styles.presetChip}
+                onPress={() => {
+                  setAmountInput(String(preset));
+                  setError(null);
+                }}>
+                <Text style={styles.presetChipText}>₹{preset}</Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <Text style={styles.label}>
+            {kind === 'TRANSFER' ? 'Note (Optional)' : 'Merchant / Description'}
+          </Text>
           <TextInput
             style={styles.input}
             value={merchant}
             onChangeText={setMerchant}
-            placeholder="e.g. Swiggy, Salary, Rent"
+            placeholder={
+              kind === 'TRANSFER'
+                ? 'e.g. Credit Card Bill, Savings Move'
+                : 'e.g. Swiggy, Salary, Rent'
+            }
             placeholderTextColor={colors.textMuted}
           />
 
-          <Text style={styles.label}>Account</Text>
+          <Text style={styles.label}>
+            {kind === 'TRANSFER' ? 'From Account' : 'Account'}
+          </Text>
           <View style={styles.chipWrap}>
             {accounts.map(acc => {
               const active = effectiveAccountId === acc.id;
@@ -131,6 +184,29 @@ export default function ManualEntryModal({
               );
             })}
           </View>
+
+          {kind === 'TRANSFER' && (
+            <>
+              <Text style={styles.label}>To Account</Text>
+              <View style={styles.chipWrap}>
+                {accounts
+                  .filter(a => a.id !== effectiveAccountId)
+                  .map(acc => {
+                    const active = effectiveToAccountId === acc.id;
+                    return (
+                      <Pressable
+                        key={acc.id}
+                        style={[styles.chip, active && styles.chipActive]}
+                        onPress={() => setSelectedToAccountId(acc.id)}>
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                          {acc.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+              </View>
+            </>
+          )}
 
           {kind === 'EXPENSE' && (
             <>
@@ -173,39 +249,59 @@ const createStyles = colors =>
       borderBottomWidth: 1,
       borderBottomColor: colors.outline,
     },
+    topAction: { minWidth: 64, minHeight: 40, justifyContent: 'center' },
+    topActionRight: { minWidth: 64, minHeight: 40, justifyContent: 'center', alignItems: 'flex-end' },
     cancelText: { color: colors.textMuted, fontSize: 15, fontWeight: '600' },
-    title: { color: colors.text, fontSize: 16, fontWeight: '700' },
-    saveText: { color: colors.primary, fontSize: 15, fontWeight: '700' },
-    content: { padding: Spacing.md, gap: Spacing.sm },
+    title: { color: colors.text, fontSize: 16, fontWeight: '800' },
+    saveText: { color: colors.primary, fontSize: 15, fontWeight: '800' },
+    content: { padding: Spacing.md, gap: Spacing.sm, paddingBottom: Spacing.xl },
     segmentRow: { flexDirection: 'row', gap: Spacing.xs, marginBottom: Spacing.xs },
     segmentBtn: {
       flex: 1,
       paddingVertical: 10,
-      borderRadius: 10,
+      borderRadius: Radius.md,
       borderWidth: 1,
       borderColor: colors.outline,
       backgroundColor: colors.surface,
       alignItems: 'center',
     },
     segmentActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-    segmentText: { color: colors.text, fontWeight: '700' },
+    segmentText: { color: colors.text, fontSize: 13, fontWeight: '700' },
     segmentTextActive: { color: colors.onPrimary },
     label: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginTop: 4 },
+    amountInput: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: Radius.md,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      color: colors.text,
+      fontSize: 22,
+      fontWeight: '800',
+    },
     input: {
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.outline,
-      borderRadius: 10,
+      borderRadius: Radius.md,
       paddingHorizontal: 12,
       paddingVertical: 10,
       color: colors.text,
       fontSize: 15,
     },
+    presetChip: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: Radius.pill,
+      backgroundColor: colors.surfaceContainer,
+    },
+    presetChipText: { color: colors.text, fontSize: 12, fontWeight: '700' },
     chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
     chip: {
       paddingHorizontal: 12,
       paddingVertical: 7,
-      borderRadius: 999,
+      borderRadius: Radius.pill,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.outline,

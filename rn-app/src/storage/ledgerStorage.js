@@ -68,6 +68,7 @@ export async function saveOnboardingSetup({
     loans: [],
     fixedDeposits: [],
     closedPeriods: [],
+    playfulMode: true,
     onboardedAt: now,
   };
 
@@ -94,6 +95,7 @@ export async function loadLedgerState() {
     loans: parsed.loans || [],
     fixedDeposits: parsed.fixedDeposits || [],
     closedPeriods: parsed.closedPeriods || [],
+    playfulMode: parsed.playfulMode !== undefined ? Boolean(parsed.playfulMode) : true,
     onboardedAt: parsed.onboardedAt || Date.now(),
   };
 }
@@ -391,6 +393,15 @@ export async function restoreLedgerBackupJson(rawJson) {
   });
   await AsyncStorage.setItem(KEYS.ONBOARDING_DONE, 'true');
   return loadLedgerState();
+}
+
+export async function setPlayfulModeInLedger(enabled) {
+  const current = await loadLedgerState();
+  if (!current) return null;
+  return saveLedgerState({
+    ...current,
+    playfulMode: Boolean(enabled),
+  });
 }
 
 export async function resetOnboardingState() {

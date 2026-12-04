@@ -1,4 +1,5 @@
 import { BudgetBucket, DEFAULT_CATEGORIES } from '../data/referenceCategories';
+import { getDaysInMonth, getIstDateParts, getIstTodayParts } from './istDate';
 
 export function computeAccountBalances(accounts = [], transactions = []) {
   return accounts
@@ -7,7 +8,17 @@ export function computeAccountBalances(accounts = [], transactions = []) {
       let incomingPaise = 0;
       let outgoingPaise = 0;
       for (const tx of transactions) {
-        if (tx.accountId !== acc.id || tx.status === 'IGNORED') continue;
+        if (tx.status === 'IGNORED') continue;
+        if (tx.kind === 'TRANSFER') {
+          if (tx.accountId === acc.id) {
+            outgoingPaise += tx.amountPaise || 0;
+          }
+          if (tx.toAccountId === acc.id) {
+            incomingPaise += tx.amountPaise || 0;
+          }
+          continue;
+        }
+        if (tx.accountId !== acc.id) continue;
         if (tx.direction === 'IN') {
           incomingPaise += tx.amountPaise || 0;
         } else {
@@ -56,8 +67,8 @@ export function computeMonthlySummary({
 }) {
   const monthTxs = transactions.filter(tx => {
     if (tx.status === 'IGNORED') return false;
-    const d = new Date(tx.occurredAt || tx.createdAt);
-    return d.getFullYear() === year && d.getMonth() + 1 === month;
+    const parts = getIstDateParts(tx.occurredAt || tx.createdAt);
+    return parts.year === year && parts.month === month;
   });
 
   const actualIncomePaise = monthTxs
@@ -66,7 +77,7 @@ export function computeMonthlySummary({
 
   const spentByCategory = {};
   for (const tx of monthTxs) {
-    if (tx.kind === 'EXPENSE' && tx.categoryId) {
+    if (tx.kind === 'EXPENSE' && tx.status !== 'PENDING' && tx.categoryId) {
       spentByCategory[tx.categoryId] =
         (spentByCategory[tx.categoryId] || 0) + (tx.amountPaise || 0);
     }
@@ -110,11 +121,11 @@ export function computeMonthlySummary({
     .reduce((s, c) => s + c.budgetedPaise, 0);
   const remainingSpendBudgetPaise = nonSavingsBudgetPaise - totalSpentPaise;
 
-  const now = new Date();
-  const isCurrentMonth = now.getFullYear() === year && now.getMonth() + 1 === month;
-  const daysInMonth = new Date(year, month, 0).getDate();
+  const todayIst = getIstTodayParts();
+  const isCurrentMonth = todayIst.year === year && todayIst.month === month;
+  const daysInMonth = getDaysInMonth(year, month);
   const daysRemaining = isCurrentMonth
-    ? Math.max(1, daysInMonth - now.getDate() + 1)
+    ? Math.max(1, daysInMonth - todayIst.day + 1)
     : daysInMonth;
   const safeDailyPaise =
     remainingSpendBudgetPaise > 0

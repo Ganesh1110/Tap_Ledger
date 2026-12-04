@@ -1,4 +1,5 @@
 import { computeAccountBalances } from './budgetCalculator';
+import { getDaysInMonth, getIstDateParts } from './istDate';
 
 /**
  * Projects end-of-month liquid balance from current liquid accounts,
@@ -11,10 +12,11 @@ export function computeCashFlowForecast({
   commitments = [],
   today = new Date(),
 }) {
-  const year = today.getFullYear();
-  const month = today.getMonth() + 1; // 1..12
-  const dayOfMonth = today.getDate();
-  const daysInMonth = new Date(year, month, 0).getDate();
+  const todayParts = getIstDateParts(today.getTime());
+  const year = todayParts.year;
+  const month = todayParts.month; // 1..12
+  const dayOfMonth = todayParts.day;
+  const daysInMonth = getDaysInMonth(year, month);
   const daysRemainingInMonth = Math.max(0, daysInMonth - dayOfMonth);
 
   const accountBalances = computeAccountBalances(accounts, transactions);
@@ -28,10 +30,11 @@ export function computeCashFlowForecast({
   }
 
   const monthTxs = transactions.filter(tx => {
-    const d = new Date(tx.occurredAt || tx.createdAt);
+    if (tx.status === 'IGNORED') return false;
+    const parts = getIstDateParts(tx.occurredAt || tx.createdAt);
     return (
-      d.getFullYear() === year &&
-      d.getMonth() + 1 === month &&
+      parts.year === year &&
+      parts.month === month &&
       tx.direction === 'OUT'
     );
   });

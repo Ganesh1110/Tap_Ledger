@@ -16,6 +16,11 @@ export const LightColors = {
   expenseContainer: '#FFE4E6',
   warning: '#D97706',
   warningContainer: '#FEF3C7',
+  transfer: '#0284C7',
+  transferContainer: '#E0F2FE',
+
+  companionBg: '#FEF9C3',
+  companionText: '#713F12',
 
   background: '#F6F8FC',
   surface: '#FFFFFF',
@@ -45,6 +50,11 @@ export const DarkColors = {
   expenseContainer: '#881337',
   warning: '#FBBF24',
   warningContainer: '#78350F',
+  transfer: '#38BDF8',
+  transferContainer: '#075985',
+
+  companionBg: '#422006',
+  companionText: '#FEF08A',
 
   background: '#0B0F19',
   surface: '#111827',
@@ -63,4 +73,12 @@ export const Spacing = {
   md: 16,
   lg: 24,
   xl: 32,
+};
+
+export const Radius = {
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
+  pill: 999,
 };

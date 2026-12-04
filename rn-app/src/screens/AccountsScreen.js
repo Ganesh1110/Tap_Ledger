@@ -16,9 +16,11 @@ import { computeAccountBalances, computeNetWorth } from '../utils/budgetCalculat
 import { formatPaiseToRupees, parseRupeesToPaise } from '../utils/moneyFormatter';
 
 export default function AccountsScreen({
+  visible = true,
   accounts = [],
   transactions = [],
   isPrivacy,
+  onClose,
   onAddAccount,
 }) {
   const scheme = useColorScheme();
@@ -67,13 +69,18 @@ export default function AccountsScreen({
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Accounts</Text>
-        <Pressable style={styles.addBtn} onPress={() => setShowAdd(true)}>
-          <Text style={styles.addBtnText}>+ Add</Text>
-        </Pressable>
-      </View>
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={styles.modalSafe}>
+        <View style={styles.modalTopBar}>
+          <Pressable onPress={onClose}>
+            <Text style={styles.backText}>← Back</Text>
+          </Pressable>
+          <Text style={styles.modalTitle}>Accounts & Cards</Text>
+          <Pressable onPress={() => setShowAdd(true)}>
+            <Text style={styles.saveText}>+ Add</Text>
+          </Pressable>
+        </View>
+        <ScrollView style={styles.container} contentContainerStyle={styles.content}>
 
       <View style={styles.summaryCard}>
         <Text style={styles.summaryLabel}>Total Net Worth</Text>
@@ -171,7 +178,9 @@ export default function AccountsScreen({
           </View>
         </SafeAreaView>
       </Modal>
-    </ScrollView>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
   );
 }
 
@@ -226,7 +235,8 @@ const createStyles = colors =>
       borderBottomColor: colors.outline,
     },
     cancelText: { color: colors.textMuted, fontSize: 15, fontWeight: '600' },
-    modalTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
+    backText: { color: colors.primary, fontSize: 15, fontWeight: '600' },
+    modalTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
     saveText: { color: colors.primary, fontSize: 15, fontWeight: '700' },
     modalBody: { padding: Spacing.md, gap: Spacing.sm },
     label: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginTop: 4 },

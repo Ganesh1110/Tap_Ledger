@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -7,21 +8,21 @@ import {
   useColorScheme,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ConfirmModal } from '../components';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
 import { computeBudgetAutopilot } from '../utils/budgetAutopilot';
 import { computeMonthlySummary } from '../utils/budgetCalculator';
+import { MONTH_FULL } from '../utils/istDate';
 import { formatPaiseToRupees } from '../utils/moneyFormatter';
 
-const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-
 export default function MonthCloseScreen({
+  visible = true,
   ledgerState,
   selectedYear,
   selectedMonth,
   isPrivacy,
+  onClose,
   onApplyAutopilot,
   onCloseMonth,
 }) {
@@ -60,6 +61,7 @@ export default function MonthCloseScreen({
       .map(s => s.categoryId),
   );
   const [appliedMessage, setAppliedMessage] = useState(null);
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
   const isClosed = (ledgerState.closedPeriods || []).some(
     p => p.year === selectedYear && p.month === selectedMonth,
@@ -87,20 +89,29 @@ export default function MonthCloseScreen({
   };
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}>
-      <View style={styles.header}>
-        <Text style={styles.title}>
-          Month Close · {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
-        </Text>
-        {isClosed && (
-          <View style={styles.closedBadge}>
-            <Text style={styles.closedBadgeText}>CLOSED</Text>
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.topBar}>
+          <Pressable onPress={onClose}>
+            <Text style={styles.backText}>← Back</Text>
+          </Pressable>
+          <Text style={styles.topTitle}>Month Close</Text>
+          <View style={{ width: 56 }} />
+        </View>
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}>
+          <View style={styles.header}>
+            <Text style={styles.title}>
+              {MONTH_FULL[selectedMonth - 1]} {selectedYear}
+            </Text>
+            {isClosed && (
+              <View style={styles.closedBadge}>
+                <Text style={styles.closedBadgeText}>CLOSED</Text>
+              </View>
+            )}
           </View>
-        )}
-      </View>
 
       {/* Period Summary */}
       <View style={styles.card}>
@@ -178,15 +189,28 @@ export default function MonthCloseScreen({
       {!isClosed && (
         <Pressable
           style={styles.outlinedBtn}
-          onPress={() =>
-            onCloseMonth({ year: selectedYear, month: selectedMonth, summary })
-          }>
+          onPress={() => setShowCloseConfirm(true)}>
           <Text style={styles.outlinedBtnText}>
-            Close {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
+            Close {MONTH_FULL[selectedMonth - 1]} {selectedYear}
           </Text>
         </Pressable>
       )}
-    </ScrollView>
+
+      <ConfirmModal
+        visible={showCloseConfirm}
+        title={`Close ${MONTH_FULL[selectedMonth - 1]} ${selectedYear}?`}
+        message="Closing locks this period in your Month Close history. You can still view summaries anytime."
+        confirmLabel="Close Period"
+        colors={colors}
+        onCancel={() => setShowCloseConfirm(false)}
+        onConfirm={async () => {
+          setShowCloseConfirm(false);
+          await onCloseMonth({ year: selectedYear, month: selectedMonth, summary });
+        }}
+      />
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
   );
 }
 
@@ -201,6 +225,19 @@ function RowLine({ label, value, color, colors }) {
 
 const createStyles = colors =>
   StyleSheet.create({
+    safeArea: { flex: 1, backgroundColor: colors.background },
+    topBar: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.sm,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.outline,
+    },
+    backText: { color: colors.primary, fontSize: 15, fontWeight: '600', width: 56 },
+    topTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
     container: { flex: 1, backgroundColor: colors.background },
     content: { padding: Spacing.md, gap: Spacing.md, paddingBottom: 36 },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
