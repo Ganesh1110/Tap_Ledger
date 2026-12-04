@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,7 +14,17 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  Check,
+  CreditCard,
+  Landmark,
+  PieChart,
+  ShieldCheck,
+  Wallet,
+  Zap,
+} from 'lucide-react-native';
+import { CategoryIcon } from '../ui/CategoryIcon';
 import { PrivacyIllustration, WelcomeIllustration } from '../ui/Illustrations';
 import ProgressRing from '../ui/ProgressRing';
 import {
@@ -23,15 +34,16 @@ import {
 } from '../data/referenceCategories';
 import { saveOnboardingSetup } from '../storage/ledgerStorage';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
+import { triggerLightHaptic } from '../utils/haptics';
 import { formatPaiseToRupees, parseRupeesToPaise } from '../utils/moneyFormatter';
 
 const STEPS = [
   'Welcome',
-  'Step 1 of 5: Income',
-  'Step 2 of 5: Accounts',
-  'Step 3 of 5: Monthly Plan',
-  'Step 4 of 5: Privacy',
-  'Step 5 of 5: Review',
+  'Your monthly income',
+  'Where your money lives',
+  'Your 50/30/20 plan',
+  'Offline privacy',
+  'Ready to launch',
 ];
 
 export default function OnboardingScreen({ onOnboardingComplete }) {
@@ -52,8 +64,23 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
   const [accountsError, setAccountsError] = useState(null);
 
   const [allocations, setAllocations] = useState(() => distributeIncome503020(0));
+  const [expandedBankIds, setExpandedBankIds] = useState({});
   const [isCommitting, setIsCommitting] = useState(false);
   const [commitError, setCommitError] = useState(null);
+  const finishScale = useRef(new Animated.Value(0.6)).current;
+
+  useEffect(() => {
+    if (step === 5) {
+      finishScale.setValue(0.6);
+      Animated.spring(finishScale, {
+        toValue: 1,
+        friction: 5,
+        tension: 90,
+        useNativeDriver: true,
+      }).start();
+      triggerLightHaptic();
+    }
+  }, [step, finishScale]);
 
   const handleIncomeChange = text => {
     setIncomeInput(text);
@@ -254,6 +281,7 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
         creditCards: parsedCards,
         allocations,
       });
+      triggerLightHaptic();
       onOnboardingComplete(savedState);
     } catch (err) {
       setCommitError(err.message || 'Failed to save setup');
@@ -268,12 +296,12 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
       : step === 1
       ? 'Continue to Accounts'
       : step === 2
-      ? 'Continue to Envelopes'
+      ? 'Continue to Plan'
       : step === 3
       ? 'Continue'
       : step === 4
       ? 'Review Setup'
-      : 'Finish Setup';
+      : 'Open my dashboard';
 
   const handlePrimaryPress = () => {
     if (step === 0) {
@@ -302,8 +330,16 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
       </View>
 
       {step > 0 && (
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${(step / 5) * 100}%` }]} />
+        <View style={styles.progressDotsRow}>
+          {[1, 2, 3, 4, 5].map(idx => (
+            <View
+              key={idx}
+              style={[
+                styles.progressSegment,
+                idx <= step && { backgroundColor: colors.primary },
+              ]}
+            />
+          ))}
         </View>
       )}
 
@@ -318,41 +354,62 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
             <View style={styles.welcomeWrap}>
               <View style={styles.welcomeHero}>
                 <View style={styles.illustrationCenter}>
-                  <WelcomeIllustration size={116} />
+                  <WelcomeIllustration size={128} />
                 </View>
                 <View style={styles.badge}>
-                  <Text style={styles.badgeText}>100% OFFLINE · PRIVATE</Text>
+                  <Text style={styles.badgeText}>100% OFFLINE</Text>
                 </View>
-                <Text style={styles.heroTitle}>TapLedger</Text>
+                <Text style={styles.heroTitle}>Your money, calmly organised</Text>
                 <Text style={styles.heroSubtitle}>
-                  Zero-cloud personal finance. Track balances, 50/30/20 budgets, cash-flow
-                  forecasts, and month-close rollovers on your device.
+                  Track balances, plan your 50/30/20 split, and log expenses in seconds—all
+                  privately on your device.
                 </Text>
               </View>
 
               <View style={styles.card}>
-                <Text style={styles.cardTitle}>What we will set up</Text>
-                <View style={styles.checklistItem}>
-                  <Text style={styles.checklistNum}>1</Text>
-                  <Text style={styles.bullet}>Monthly income & 50/30/20 envelopes</Text>
-                </View>
-                <View style={styles.checklistDivider} />
-                <View style={styles.checklistItem}>
-                  <Text style={styles.checklistNum}>2</Text>
-                  <Text style={styles.bullet}>Bank accounts, cash & credit cards</Text>
-                </View>
-                <View style={styles.checklistDivider} />
-                <View style={styles.checklistItem}>
-                  <Text style={styles.checklistNum}>3</Text>
-                  <Text style={styles.bullet}>On-device privacy & ledger defaults</Text>
-                </View>
+                {[
+                  {
+                    Icon: ShieldCheck,
+                    color: colors.income,
+                    bg: colors.incomeContainer,
+                    title: 'Private & 100% offline',
+                    sub: 'Your ledger never leaves your phone.',
+                  },
+                  {
+                    Icon: PieChart,
+                    color: colors.primary,
+                    bg: colors.primaryContainer,
+                    title: 'Quick 50/30/20 plan',
+                    sub: 'Balance Needs, Wants & Savings effortlessly.',
+                  },
+                  {
+                    Icon: Zap,
+                    color: colors.warning,
+                    bg: colors.warningContainer,
+                    title: 'Fast capture',
+                    sub: '1-tap entry keypad & CSV statement import.',
+                  },
+                ].map((item, idx) => (
+                  <React.Fragment key={item.title}>
+                    {idx > 0 ? <View style={styles.checklistDivider} /> : null}
+                    <View style={styles.benefitRow}>
+                      <View style={[styles.benefitIcon, { backgroundColor: item.bg }]}>
+                        <item.Icon size={18} color={item.color} />
+                      </View>
+                      <View style={styles.flex}>
+                        <Text style={styles.benefitTitle}>{item.title}</Text>
+                        <Text style={styles.benefitSub}>{item.sub}</Text>
+                      </View>
+                    </View>
+                  </React.Fragment>
+                ))}
               </View>
             </View>
           )}
 
           {step === 1 && (
             <View style={styles.stepWrap}>
-              <Text style={styles.stepHeading}>Monthly Take-Home Income</Text>
+              <Text style={styles.stepHeading}>Your monthly income</Text>
               <Text style={styles.stepSub}>
                 Used to seed your Needs (50%), Wants (30%), and Savings (20%) budgets.
               </Text>
@@ -415,71 +472,93 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
 
           {step === 2 && (
             <View style={styles.stepWrap}>
-              <Text style={styles.stepHeading}>Accounts & Opening Balances</Text>
+              <Text style={styles.stepHeading}>Where your money lives</Text>
               <Text style={styles.stepSub}>
                 Add your bank accounts, cash on hand, and credit cards.
               </Text>
 
-              {bankAccounts.map((acc, index) => (
-                <View key={acc.id} style={styles.card}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.cardTitle}>Bank Account {index + 1}</Text>
-                    {bankAccounts.length > 1 && (
-                      <Pressable onPress={() => removeBankAccount(acc.id)}>
-                        <Text style={styles.deleteText}>Remove</Text>
-                      </Pressable>
-                    )}
-                  </View>
-                  <Text style={styles.label}>Account Name</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={acc.name}
-                    onChangeText={t => updateBankAccount(acc.id, { name: t })}
-                    placeholder="e.g. HDFC Savings"
-                    placeholderTextColor={colors.textMuted}
-                  />
-                  <View style={styles.twoCol}>
-                    <View style={styles.col}>
-                      <Text style={styles.label}>Last 4 Digits</Text>
-                      <TextInput
-                        style={styles.input}
-                        value={acc.identifierLast4}
-                        onChangeText={t =>
-                          updateBankAccount(acc.id, { identifierLast4: t.replace(/\D/g, '').slice(0, 4) })
-                        }
-                        keyboardType="number-pad"
-                        placeholder="1234"
-                        placeholderTextColor={colors.textMuted}
-                      />
+              {bankAccounts.map((acc, index) => {
+                const isExpanded = Boolean(expandedBankIds[acc.id]);
+                return (
+                  <View key={acc.id} style={styles.card}>
+                    <View style={styles.rowBetween}>
+                      <View style={styles.accHeaderLeft}>
+                        <View style={[styles.accTypeBadge, { backgroundColor: colors.primaryContainer }]}>
+                          <Landmark size={16} color={colors.primary} />
+                        </View>
+                        <Text style={styles.cardTitle}>Bank Account {index + 1}</Text>
+                      </View>
+                      {bankAccounts.length > 1 && (
+                        <Pressable onPress={() => removeBankAccount(acc.id)}>
+                          <Text style={styles.deleteText}>Remove</Text>
+                        </Pressable>
+                      )}
                     </View>
-                    <View style={styles.col}>
-                      <Text style={styles.label}>Balance (₹)</Text>
-                      <TextInput
-                        style={styles.input}
-                        value={acc.balanceInput}
-                        onChangeText={t => updateBankAccount(acc.id, { balanceInput: t })}
-                        keyboardType="decimal-pad"
-                        placeholder="0"
-                        placeholderTextColor={colors.textMuted}
-                      />
-                    </View>
-                  </View>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.label}>Dedicated Savings Account</Text>
-                    <Switch
-                      value={acc.isSavings}
-                      onValueChange={v => updateBankAccount(acc.id, { isSavings: v })}
+                    <Text style={styles.label}>Account Name</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={acc.name}
+                      onChangeText={t => updateBankAccount(acc.id, { name: t })}
+                      placeholder="e.g. HDFC Savings"
+                      placeholderTextColor={colors.textMuted}
                     />
+                    <Text style={styles.label}>Current Balance (₹)</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={acc.balanceInput}
+                      onChangeText={t => updateBankAccount(acc.id, { balanceInput: t })}
+                      keyboardType="decimal-pad"
+                      placeholder="0"
+                      placeholderTextColor={colors.textMuted}
+                    />
+
+                    <Pressable
+                      style={styles.collapseToggle}
+                      onPress={() =>
+                        setExpandedBankIds(prev => ({ ...prev, [acc.id]: !prev[acc.id] }))
+                      }>
+                      <Text style={styles.linkText}>
+                        {isExpanded ? 'Hide optional details' : 'Optional details (last 4 digits, savings) ›'}
+                      </Text>
+                    </Pressable>
+
+                    {isExpanded ? (
+                      <View style={styles.optionalGroup}>
+                        <Text style={styles.label}>Last 4 Digits</Text>
+                        <TextInput
+                          style={styles.input}
+                          value={acc.identifierLast4}
+                          onChangeText={t =>
+                            updateBankAccount(acc.id, { identifierLast4: t.replace(/\D/g, '').slice(0, 4) })
+                          }
+                          keyboardType="number-pad"
+                          placeholder="1234"
+                          placeholderTextColor={colors.textMuted}
+                        />
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.label}>Dedicated Savings Account</Text>
+                          <Switch
+                            value={acc.isSavings}
+                            onValueChange={v => updateBankAccount(acc.id, { isSavings: v })}
+                          />
+                        </View>
+                      </View>
+                    ) : null}
                   </View>
-                </View>
-              ))}
+                );
+              })}
 
               <Pressable style={styles.outlinedBtn} onPress={addBankAccount}>
                 <Text style={styles.outlinedBtnText}>+ Add Another Bank Account</Text>
               </Pressable>
 
               <View style={styles.card}>
-                <Text style={styles.cardTitle}>Cash on Hand</Text>
+                <View style={styles.accHeaderLeft}>
+                  <View style={[styles.accTypeBadge, { backgroundColor: colors.incomeContainer }]}>
+                    <Wallet size={16} color={colors.income} />
+                  </View>
+                  <Text style={styles.cardTitle}>Cash on Hand</Text>
+                </View>
                 <TextInput
                   style={styles.input}
                   value={cashInput}
@@ -496,7 +575,12 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
               {creditCards.map((card, index) => (
                 <View key={card.id} style={styles.card}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.cardTitle}>Credit Card {index + 1}</Text>
+                    <View style={styles.accHeaderLeft}>
+                      <View style={[styles.accTypeBadge, { backgroundColor: colors.expenseContainer }]}>
+                        <CreditCard size={16} color={colors.expense} />
+                      </View>
+                      <Text style={styles.cardTitle}>Credit Card {index + 1}</Text>
+                    </View>
                     <Pressable onPress={() => removeCreditCard(card.id)}>
                       <Text style={styles.deleteText}>Remove</Text>
                     </Pressable>
@@ -577,7 +661,10 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
                       const rupees = Math.floor((allocations[cat.id] || 0) / 100);
                       return (
                         <View key={cat.id} style={styles.envelopeRow}>
-                          <Text style={styles.envelopeName}>{cat.name}</Text>
+                          <View style={styles.accHeaderLeft}>
+                            <CategoryIcon category={cat} size={28} iconSize={14} />
+                            <Text style={styles.envelopeName}>{cat.name}</Text>
+                          </View>
                           <TextInput
                             style={styles.envelopeInput}
                             defaultValue={String(rupees)}
@@ -613,14 +700,29 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
                     ? '• Log transactions fast via Manual Entry, CSV/PDF Statement Import, or Apple Shortcuts.'
                     : '• Log transactions via Manual Entry, CSV/PDF Statement Import, or optional notification capture.'}
                 </Text>
-                <Text style={styles.bullet}>• Encrypted local backups anytime from Settings.</Text>
+                <Text style={styles.bullet}>• Export and restore offline JSON backups anytime from More.</Text>
               </View>
             </View>
           )}
 
           {step === 5 && (
             <View style={styles.stepWrap}>
-              <Text style={styles.stepHeading}>Review & Launch</Text>
+              <View style={styles.finishHero}>
+                <Animated.View
+                  style={[
+                    styles.finishBadge,
+                    {
+                      backgroundColor: colors.incomeContainer,
+                      transform: [{ scale: finishScale }],
+                    },
+                  ]}>
+                  <Check size={34} color={colors.income} strokeWidth={2.8} />
+                </Animated.View>
+                <Text style={styles.stepHeading}>You're all set!</Text>
+                <Text style={styles.stepSub}>
+                  Everything is ready on your device. Tap below to open your dashboard.
+                </Text>
+              </View>
               <View style={styles.card}>
                 <RowStat label="Monthly Income" value={formatPaiseToRupees(incomePaise)} colors={colors} />
                 <RowStat label="Total Assets" value={formatPaiseToRupees(summary.assetsPaise)} colors={colors} />
@@ -692,8 +794,19 @@ const createStyles = colors =>
     topBarTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
     topBarRight: { width: 64, alignItems: 'flex-end', justifyContent: 'center' },
     stepCounter: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
-    progressTrack: { height: 4, backgroundColor: colors.surfaceContainerHigh, width: '100%' },
-    progressFill: { height: 4, backgroundColor: colors.primary },
+    progressDotsRow: {
+      flexDirection: 'row',
+      gap: 6,
+      paddingHorizontal: Spacing.md,
+      paddingVertical: 10,
+      backgroundColor: colors.surface,
+    },
+    progressSegment: {
+      flex: 1,
+      height: 5,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceContainerHigh,
+    },
     scrollContent: { padding: Spacing.md, paddingBottom: Spacing.xl },
     welcomeWrap: { gap: Spacing.lg, paddingTop: Spacing.sm },
     welcomeHero: { gap: Spacing.sm },
@@ -706,8 +819,37 @@ const createStyles = colors =>
       borderRadius: 999,
     },
     badgeText: { color: colors.onPrimaryContainer, fontSize: 11, fontWeight: '700' },
-    heroTitle: { color: colors.text, fontSize: 34, fontWeight: '800' },
+    heroTitle: { color: colors.text, fontSize: 30, fontWeight: '800', lineHeight: 36 },
     heroSubtitle: { color: colors.textMuted, fontSize: 15, lineHeight: 22 },
+    benefitRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+    benefitIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    benefitTitle: { color: colors.text, fontSize: 14.5, fontWeight: '700' },
+    benefitSub: { color: colors.textMuted, fontSize: 12.5, marginTop: 1 },
+    accHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+    accTypeBadge: {
+      width: 32,
+      height: 32,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    collapseToggle: { paddingTop: 4 },
+    optionalGroup: { gap: Spacing.xs, paddingTop: 4 },
+    finishHero: { alignItems: 'center', gap: 8, paddingVertical: Spacing.sm },
+    finishBadge: {
+      width: 68,
+      height: 68,
+      borderRadius: 34,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 4,
+    },
     checklistItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: 6 },
     checklistNum: {
       width: 24,

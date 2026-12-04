@@ -44,6 +44,7 @@ export default function BackupRestoreScreen({
   const [showPaste, setShowPaste] = useState(false);
   const [showConfirmRestore, setShowConfirmRestore] = useState(false);
   const [restoreMpin, setRestoreMpin] = useState('');
+  const [isCheckingMpin, setIsCheckingMpin] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
@@ -116,11 +117,17 @@ export default function BackupRestoreScreen({
           setError('Enter your 4-digit MPIN to authorize restore.');
           return;
         }
-        const check = await verifyMpinWithLockout(restoreMpin, expectedMpin);
-        if (!check.ok) {
-          setRestoreMpin('');
-          setError(check.errorMessage || 'Incorrect MPIN.');
-          return;
+        setIsCheckingMpin(true);
+        try {
+          const check = await verifyMpinWithLockout(restoreMpin, expectedMpin);
+          if (check.busy) return;
+          if (!check.ok) {
+            setRestoreMpin('');
+            setError(check.errorMessage || 'Incorrect MPIN.');
+            return;
+          }
+        } finally {
+          setIsCheckingMpin(false);
         }
       }
       setShowConfirmRestore(true);
@@ -242,10 +249,15 @@ export default function BackupRestoreScreen({
             ) : null}
 
             <Pressable
-              style={[styles.outlinedBtn, !restoreInput.trim() && styles.disabledBtn]}
-              disabled={!restoreInput.trim()}
+              style={[
+                styles.outlinedBtn,
+                (!restoreInput.trim() || isCheckingMpin) && styles.disabledBtn,
+              ]}
+              disabled={!restoreInput.trim() || isCheckingMpin}
               onPress={handleRequestRestore}>
-              <Text style={styles.outlinedBtnText}>Restore Backup</Text>
+              <Text style={styles.outlinedBtnText}>
+                {isCheckingMpin ? 'Checking MPIN...' : 'Restore Backup'}
+              </Text>
             </Pressable>
 
             {canUndo ? (

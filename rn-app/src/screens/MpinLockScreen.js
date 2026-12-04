@@ -80,7 +80,10 @@ export function MpinGate({ expectedPin, onUnlock }) {
       setIsChecking(true);
       try {
         const check = await verifyMpinWithLockout(next, expectedPin);
-        if (check.busy) return;
+        if (check.busy) {
+          setPin('');
+          return;
+        }
         if (check.ok) {
           setAttempts(0);
           setLockoutLevel(0);
