@@ -10,6 +10,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ModalHeader } from '../components';
+import {
+  clearMpinLockoutState,
+  getMpinLockoutState,
+  saveMpinLockoutState,
+  upgradeLegacyMpinIfNeeded,
+} from '../storage/ledgerStorage';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
 import { verifyMpinHash } from '../utils/mpinCrypto';
 
@@ -33,6 +39,24 @@ export function MpinGate({ expectedPin, onUnlock }) {
     : 0;
 
   useEffect(() => {
+    let mounted = true;
+    getMpinLockoutState().then(state => {
+      if (!mounted) return;
+      const now = Date.now();
+      if (state.lockedUntilMs > now) {
+        setAttempts(state.attempts);
+        setLockedUntilMs(state.lockedUntilMs);
+        setNowMs(now);
+      } else if (state.attempts > 0 && state.attempts < MAX_ATTEMPTS) {
+        setAttempts(state.attempts);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!isLockedOut) return undefined;
     const timer = setInterval(() => {
       const t = Date.now();
@@ -41,12 +65,13 @@ export function MpinGate({ expectedPin, onUnlock }) {
         setLockedUntilMs(0);
         setAttempts(0);
         setError(null);
+        clearMpinLockoutState();
       }
     }, 500);
     return () => clearInterval(timer);
   }, [isLockedOut, lockedUntilMs]);
 
-  const handleDigit = d => {
+  const handleDigit = async d => {
     if (isLockedOut || pin.length >= 4) return;
     const next = pin + d;
     setPin(next);
@@ -55,6 +80,8 @@ export function MpinGate({ expectedPin, onUnlock }) {
       if (verifyMpinHash(next, expectedPin)) {
         setAttempts(0);
         setError(null);
+        await clearMpinLockoutState();
+        await upgradeLegacyMpinIfNeeded(next, expectedPin);
         onUnlock();
       } else {
         const nextAttempts = attempts + 1;
@@ -64,8 +91,10 @@ export function MpinGate({ expectedPin, onUnlock }) {
           const until = Date.now() + LOCKOUT_MS;
           setNowMs(Date.now());
           setLockedUntilMs(until);
+          await saveMpinLockoutState({ attempts: nextAttempts, lockedUntilMs: until });
           setError('Too many attempts. Locked for 30s.');
         } else {
+          await saveMpinLockoutState({ attempts: nextAttempts, lockedUntilMs: 0 });
           setError(`Incorrect MPIN (${MAX_ATTEMPTS - nextAttempts} tries left)`);
         }
       }

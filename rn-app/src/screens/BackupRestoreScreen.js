@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -15,7 +15,9 @@ import { FileUp, Share2 } from 'lucide-react-native';
 import { ConfirmModal, ModalHeader } from '../components';
 import {
   exportLedgerBackupJson,
+  hasRestoreSnapshot,
   restoreLedgerBackupJson,
+  undoLastRestore,
   validateLedgerBackupJson,
 } from '../storage/ledgerStorage';
 import Card from '../ui/Card';
@@ -37,8 +39,15 @@ export default function BackupRestoreScreen({
   const [pickedName, setPickedName] = useState(null);
   const [showPaste, setShowPaste] = useState(false);
   const [showConfirmRestore, setShowConfirmRestore] = useState(false);
+  const [canUndo, setCanUndo] = useState(false);
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (visible) {
+      hasRestoreSnapshot().then(setCanUndo);
+    }
+  }, [visible]);
 
   const previewSummary = useMemo(() => {
     if (!restoreInput.trim()) return null;
@@ -107,9 +116,26 @@ export default function BackupRestoreScreen({
       setRestoreInput('');
       setPickedName(null);
       setShowPaste(false);
+      setCanUndo(await hasRestoreSnapshot());
       setStatus('Backup restored successfully.');
     } catch (err) {
       setError(err.message || 'Invalid backup JSON');
+    }
+  };
+
+  const handleUndoRestore = async () => {
+    setError(null);
+    setStatus(null);
+    try {
+      const restoredPrev = await undoLastRestore();
+      if (restoredPrev) {
+        triggerLightHaptic();
+        onRestored(restoredPrev);
+        setCanUndo(false);
+        setStatus('Reverted to pre-restore ledger.');
+      }
+    } catch (err) {
+      setError(err.message || 'Could not undo restore');
     }
   };
 
@@ -180,6 +206,16 @@ export default function BackupRestoreScreen({
               onPress={handleRequestRestore}>
               <Text style={styles.outlinedBtnText}>Restore Backup</Text>
             </Pressable>
+
+            {canUndo ? (
+              <Pressable
+                style={[styles.outlinedBtn, { marginTop: space.sm, borderColor: colors.warning }]}
+                onPress={handleUndoRestore}>
+                <Text style={[styles.outlinedBtnText, { color: colors.warning }]}>
+                  Undo Last Restore
+                </Text>
+              </Pressable>
+            ) : null}
           </Card>
 
           <ConfirmModal

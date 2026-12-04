@@ -2,8 +2,17 @@ import { computeAccountBalances, computeMonthlySummary, computeNetWorth } from '
 import { calculateBucketRebalance, getBucketTargetPaise } from '../src/utils/bucketRebalanceCalculator';
 import { getIstDateParts } from '../src/utils/istDate';
 import { formatPaiseToRupees, parseRupeesToPaise } from '../src/utils/moneyFormatter';
-import { hashMpin, verifyMpinHash } from '../src/utils/mpinCrypto';
-import { restoreLedgerBackupJson, validateLedgerBackupJson } from '../src/storage/ledgerStorage';
+import { hashMpin, isLegacyPlainMpin, verifyMpinHash } from '../src/utils/mpinCrypto';
+import {
+  clearMpinLockoutState,
+  getMpinLockoutState,
+  hasRestoreSnapshot,
+  restoreLedgerBackupJson,
+  saveMpinLockoutState,
+  undoLastRestore,
+  upgradeLegacyMpinIfNeeded,
+  validateLedgerBackupJson,
+} from '../src/storage/ledgerStorage';
 
 describe('TapLedger JS core logic', () => {
   test('parses and formats integer paise in Indian numbering', () => {
@@ -121,5 +130,71 @@ describe('TapLedger JS core logic', () => {
     const restored = await restoreLedgerBackupJson(validJson);
     expect(restored.accounts).toHaveLength(1);
     expect(restored.transactions).toHaveLength(1);
+  });
+
+  test('persists MPIN lockout state and upgrades legacy plain-text PINs', async () => {
+    await saveMpinLockoutState({ attempts: 5, lockedUntilMs: 9999999999999 });
+    const locked = await getMpinLockoutState();
+    expect(locked.attempts).toBe(5);
+    expect(locked.lockedUntilMs).toBe(9999999999999);
+
+    await clearMpinLockoutState();
+    const cleared = await getMpinLockoutState();
+    expect(cleared.attempts).toBe(0);
+
+    expect(isLegacyPlainMpin('1234')).toBe(true);
+    const upgraded = await upgradeLegacyMpinIfNeeded('1234', '1234');
+    expect(isLegacyPlainMpin(upgraded)).toBe(false);
+    expect(verifyMpinHash('1234', upgraded)).toBe(true);
+  });
+
+  test('rejects duplicate/unknown account IDs and supports restore rollback', async () => {
+    expect(() =>
+      validateLedgerBackupJson(
+        JSON.stringify({
+          data: {
+            accounts: [
+              { id: 1, name: 'A', openingBalancePaise: 0 },
+              { id: 1, name: 'B', openingBalancePaise: 0 },
+            ],
+          },
+        }),
+      ),
+    ).toThrow('Duplicate account ID');
+
+    expect(() =>
+      validateLedgerBackupJson(
+        JSON.stringify({
+          data: {
+            accounts: [{ id: 1, name: 'A', openingBalancePaise: 0 }],
+            transactions: [{ id: 1, kind: 'EXPENSE', accountId: 99, amountPaise: 100 }],
+          },
+        }),
+      ),
+    ).toThrow('unknown account ID');
+
+    const initialBackup = JSON.stringify({
+      data: {
+        incomePaise: 60000_00,
+        accounts: [{ id: 1, name: 'Original Bank', type: 'BANK', openingBalancePaise: 10000_00 }],
+        transactions: [],
+      },
+    });
+    await restoreLedgerBackupJson(initialBackup);
+
+    const replacementBackup = JSON.stringify({
+      data: {
+        incomePaise: 80000_00,
+        accounts: [{ id: 2, name: 'Replaced Bank', type: 'BANK', openingBalancePaise: 5000_00 }],
+        transactions: [],
+      },
+    });
+    const replaced = await restoreLedgerBackupJson(replacementBackup);
+    expect(replaced.accounts[0].name).toBe('Replaced Bank');
+    expect(await hasRestoreSnapshot()).toBe(true);
+
+    const rolledBack = await undoLastRestore();
+    expect(rolledBack.accounts[0].name).toBe('Original Bank');
+    expect(await hasRestoreSnapshot()).toBe(false);
   });
 });

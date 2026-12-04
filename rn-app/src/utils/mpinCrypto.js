@@ -122,6 +122,16 @@ function constantTimeEquals(a, b) {
   return diff === 0;
 }
 
+export function isLegacyPlainMpin(storedValue) {
+  if (!storedValue) return false;
+  try {
+    const parsed = JSON.parse(storedValue);
+    return !(parsed && parsed.salt && parsed.hash);
+  } catch {
+    return true;
+  }
+}
+
 export function verifyMpinHash(pin, storedValue) {
   if (!storedValue || !pin) return false;
   try {

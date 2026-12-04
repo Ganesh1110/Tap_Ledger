@@ -1,11 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AdvancePolicy, DEFAULT_CATEGORIES } from '../data/referenceCategories';
-import { hashMpin } from '../utils/mpinCrypto';
+import { hashMpin, isLegacyPlainMpin } from '../utils/mpinCrypto';
 
 const KEYS = {
   ONBOARDING_DONE: '@tapledger/onboarding_done',
   LEDGER_STATE: '@tapledger/ledger_state',
   MPIN: '@tapledger/mpin',
+  MPIN_LOCKOUT: '@tapledger/mpin_lockout',
+  RESTORE_SNAPSHOT: '@tapledger/restore_snapshot',
 };
 
 export async function isOnboardingComplete() {
@@ -371,7 +373,37 @@ export async function setStoredMpin(pin) {
 }
 
 export async function clearStoredMpin() {
-  await AsyncStorage.removeItem(KEYS.MPIN);
+  await AsyncStorage.multiRemove([KEYS.MPIN, KEYS.MPIN_LOCKOUT]);
+}
+
+export async function getMpinLockoutState() {
+  const raw = await AsyncStorage.getItem(KEYS.MPIN_LOCKOUT);
+  if (!raw) return { attempts: 0, lockedUntilMs: 0 };
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      attempts: Number(parsed?.attempts) || 0,
+      lockedUntilMs: Number(parsed?.lockedUntilMs) || 0,
+    };
+  } catch {
+    return { attempts: 0, lockedUntilMs: 0 };
+  }
+}
+
+export async function saveMpinLockoutState({ attempts, lockedUntilMs }) {
+  await AsyncStorage.setItem(
+    KEYS.MPIN_LOCKOUT,
+    JSON.stringify({ attempts: Number(attempts) || 0, lockedUntilMs: Number(lockedUntilMs) || 0 }),
+  );
+}
+
+export async function clearMpinLockoutState() {
+  await AsyncStorage.removeItem(KEYS.MPIN_LOCKOUT);
+}
+
+export async function upgradeLegacyMpinIfNeeded(pin, storedValue) {
+  if (!isLegacyPlainMpin(storedValue)) return storedValue;
+  return setStoredMpin(pin);
 }
 
 export async function exportLedgerBackupJson() {
@@ -406,9 +438,16 @@ export function validateLedgerBackupJson(rawJson) {
   if (data.accounts.length === 0) {
     throw new Error('Backup contains no accounts.');
   }
+  const accountIds = new Set();
   for (const acc of data.accounts) {
     if (!acc || typeof acc.name !== 'string' || !acc.name.trim()) {
       throw new Error('Invalid account entry in backup.');
+    }
+    if (acc.id !== undefined) {
+      if (accountIds.has(acc.id)) {
+        throw new Error(`Duplicate account ID (${acc.id}) in backup.`);
+      }
+      accountIds.add(acc.id);
     }
     if (
       acc.openingBalancePaise !== undefined &&
@@ -436,6 +475,9 @@ export function validateLedgerBackupJson(rawJson) {
     ) {
       throw new Error('Backup contains an invalid transaction record.');
     }
+    if (accountIds.size > 0 && tx.accountId != null && !accountIds.has(tx.accountId)) {
+      throw new Error(`Transaction references unknown account ID (${tx.accountId}).`);
+    }
   }
   if (data.categories !== undefined && !Array.isArray(data.categories)) {
     throw new Error('Invalid categories list in backup.');
@@ -454,6 +496,10 @@ export function validateLedgerBackupJson(rawJson) {
 
 export async function restoreLedgerBackupJson(rawJson) {
   const { data } = validateLedgerBackupJson(rawJson);
+  const previous = await loadLedgerState();
+  if (previous) {
+    await AsyncStorage.setItem(KEYS.RESTORE_SNAPSHOT, JSON.stringify(previous));
+  }
   await saveLedgerState({
     incomePaise: data.incomePaise || 0,
     accounts: data.accounts || [],
@@ -472,6 +518,20 @@ export async function restoreLedgerBackupJson(rawJson) {
     onboardedAt: data.onboardedAt || Date.now(),
   });
   await AsyncStorage.setItem(KEYS.ONBOARDING_DONE, 'true');
+  return loadLedgerState();
+}
+
+export async function hasRestoreSnapshot() {
+  const raw = await AsyncStorage.getItem(KEYS.RESTORE_SNAPSHOT);
+  return Boolean(raw);
+}
+
+export async function undoLastRestore() {
+  const raw = await AsyncStorage.getItem(KEYS.RESTORE_SNAPSHOT);
+  if (!raw) return null;
+  const previous = JSON.parse(raw);
+  await saveLedgerState(previous);
+  await AsyncStorage.removeItem(KEYS.RESTORE_SNAPSHOT);
   return loadLedgerState();
 }
 
