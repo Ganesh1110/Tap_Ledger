@@ -14,16 +14,24 @@ import CategoryManagementScreen from './src/screens/CategoryManagementScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
 import InsightsScreen from './src/screens/InsightsScreen';
 import ManualEntryModal from './src/screens/ManualEntryModal';
+import MerchantRulesScreen from './src/screens/MerchantRulesScreen';
 import MonthCloseScreen from './src/screens/MonthCloseScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
+import PendingInboxScreen from './src/screens/PendingInboxScreen';
+import StatementImportScreen from './src/screens/StatementImportScreen';
 import TransactionsScreen from './src/screens/TransactionsScreen';
 import {
   addAccountToLedger,
   addCategoryToLedger,
   addCommitmentToLedger,
+  addMerchantRuleToLedger,
   addTransactionToLedger,
   applyAutopilotAllocationsInLedger,
+  categorizePendingTransactionInLedger,
   closeMonthInLedger,
+  deleteMerchantRuleFromLedger,
+  ignorePendingTransactionInLedger,
+  importTransactionsToLedger,
   isOnboardingComplete,
   loadLedgerState,
   resetOnboardingState,
@@ -53,6 +61,9 @@ export default function App() {
   const [isPrivacy, setIsPrivacy] = useState(false);
   const [showManualEntry, setShowManualEntry] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
+  const [showPendingInbox, setShowPendingInbox] = useState(false);
+  const [showStatementImport, setShowStatementImport] = useState(false);
+  const [showMerchantRules, setShowMerchantRules] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -140,6 +151,31 @@ export default function App() {
     if (nextState) setLedgerState(nextState);
   };
 
+  const handleImportTransactions = async rawTxs => {
+    const nextState = await importTransactionsToLedger(rawTxs);
+    if (nextState) setLedgerState(nextState);
+  };
+
+  const handleCategorizePending = async payload => {
+    const nextState = await categorizePendingTransactionInLedger(payload);
+    if (nextState) setLedgerState(nextState);
+  };
+
+  const handleIgnorePending = async txId => {
+    const nextState = await ignorePendingTransactionInLedger(txId);
+    if (nextState) setLedgerState(nextState);
+  };
+
+  const handleAddMerchantRule = async rule => {
+    const nextState = await addMerchantRuleToLedger(rule);
+    if (nextState) setLedgerState(nextState);
+  };
+
+  const handleDeleteMerchantRule = async ruleId => {
+    const nextState = await deleteMerchantRuleFromLedger(ruleId);
+    if (nextState) setLedgerState(nextState);
+  };
+
   if (loading) {
     return (
       <SafeAreaProvider>
@@ -176,6 +212,9 @@ export default function App() {
             onTogglePrivacy={() => setIsPrivacy(p => !p)}
             onOpenManualEntry={() => setShowManualEntry(true)}
             onOpenCategories={() => setShowCategories(true)}
+            onOpenPendingInbox={() => setShowPendingInbox(true)}
+            onOpenStatementImport={() => setShowStatementImport(true)}
+            onOpenMerchantRules={() => setShowMerchantRules(true)}
             onResetOnboarding={handleReset}
           />
         )}
@@ -261,6 +300,33 @@ export default function App() {
         onClose={() => setShowCategories(false)}
         onAddCategory={handleAddCategory}
         onUpdateCategory={handleUpdateCategory}
+      />
+
+      <PendingInboxScreen
+        visible={showPendingInbox}
+        transactions={ledgerState.transactions}
+        accounts={ledgerState.accounts}
+        categories={ledgerState.categories}
+        isPrivacy={isPrivacy}
+        onClose={() => setShowPendingInbox(false)}
+        onCategorizeBucket={handleCategorizePending}
+        onIgnoreTransaction={handleIgnorePending}
+      />
+
+      <StatementImportScreen
+        visible={showStatementImport}
+        accounts={ledgerState.accounts}
+        onClose={() => setShowStatementImport(false)}
+        onImportTransactions={handleImportTransactions}
+      />
+
+      <MerchantRulesScreen
+        visible={showMerchantRules}
+        rules={ledgerState.merchantRules}
+        categories={ledgerState.categories}
+        onClose={() => setShowMerchantRules(false)}
+        onAddRule={handleAddMerchantRule}
+        onDeleteRule={handleDeleteMerchantRule}
       />
       </SafeAreaView>
     </SafeAreaProvider>

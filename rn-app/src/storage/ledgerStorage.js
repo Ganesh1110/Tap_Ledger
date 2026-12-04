@@ -62,6 +62,7 @@ export async function saveOnboardingSetup({
     allocations,
     categories: DEFAULT_CATEGORIES.map(c => ({ ...c })),
     transactions: [],
+    merchantRules: [],
     commitments: [],
     closedPeriods: [],
     onboardedAt: now,
@@ -85,6 +86,7 @@ export async function loadLedgerState() {
         ? parsed.categories
         : DEFAULT_CATEGORIES.map(c => ({ ...c })),
     transactions: parsed.transactions || [],
+    merchantRules: parsed.merchantRules || [],
     commitments: parsed.commitments || [],
     closedPeriods: parsed.closedPeriods || [],
     onboardedAt: parsed.onboardedAt || Date.now(),
@@ -101,6 +103,7 @@ export async function addTransactionToLedger(tx) {
   if (!current) return null;
   const newTx = {
     id: Date.now(),
+    status: 'CATEGORIZED',
     ...tx,
     createdAt: Date.now(),
   };
@@ -109,6 +112,99 @@ export async function addTransactionToLedger(tx) {
     transactions: [newTx, ...current.transactions],
   };
   return saveLedgerState(nextState);
+}
+
+export async function importTransactionsToLedger(rawTxs = []) {
+  const current = await loadLedgerState();
+  if (!current) return null;
+  const now = Date.now();
+  const rules = current.merchantRules || [];
+
+  const prepared = rawTxs.map((tx, idx) => {
+    const merchantLower = (tx.merchant || '').toLowerCase();
+    const matchedRule = rules.find(
+      r => r.keyword && merchantLower.includes(r.keyword.toLowerCase()),
+    );
+    const isIncome = tx.kind === 'INCOME' || tx.direction === 'IN';
+    return {
+      id: now + idx,
+      ...tx,
+      categoryId: isIncome ? null : matchedRule ? matchedRule.categoryId : null,
+      status: isIncome || matchedRule ? 'CATEGORIZED' : 'PENDING',
+      createdAt: now,
+    };
+  });
+
+  return saveLedgerState({
+    ...current,
+    transactions: [...prepared, ...current.transactions],
+  });
+}
+
+export async function categorizePendingTransactionInLedger({
+  txId,
+  categoryId,
+  rememberKeyword,
+}) {
+  const current = await loadLedgerState();
+  if (!current) return null;
+
+  const updatedTxs = current.transactions.map(tx =>
+    tx.id === txId
+      ? { ...tx, categoryId, status: 'CATEGORIZED' }
+      : tx,
+  );
+
+  let updatedRules = current.merchantRules || [];
+  const kw = (rememberKeyword || '').trim();
+  if (kw && !updatedRules.some(r => r.keyword.toLowerCase() === kw.toLowerCase())) {
+    updatedRules = [
+      ...updatedRules,
+      { id: Date.now(), keyword: kw, categoryId, createdAt: Date.now() },
+    ];
+  }
+
+  return saveLedgerState({
+    ...current,
+    transactions: updatedTxs,
+    merchantRules: updatedRules,
+  });
+}
+
+export async function ignorePendingTransactionInLedger(txId) {
+  const current = await loadLedgerState();
+  if (!current) return null;
+  return saveLedgerState({
+    ...current,
+    transactions: current.transactions.map(tx =>
+      tx.id === txId ? { ...tx, status: 'IGNORED' } : tx,
+    ),
+  });
+}
+
+export async function addMerchantRuleToLedger({ keyword, categoryId }) {
+  const current = await loadLedgerState();
+  if (!current) return null;
+  const kw = keyword.trim();
+  const newRule = {
+    id: Date.now(),
+    keyword: kw,
+    categoryId,
+    createdAt: Date.now(),
+  };
+  return saveLedgerState({
+    ...current,
+    merchantRules: [newRule, ...(current.merchantRules || [])],
+  });
+}
+
+export async function deleteMerchantRuleFromLedger(ruleId) {
+  const current = await loadLedgerState();
+  if (!current) return null;
+  return saveLedgerState({
+    ...current,
+    merchantRules: (current.merchantRules || []).filter(r => r.id !== ruleId),
+  });
 }
 
 export async function addAccountToLedger(account) {

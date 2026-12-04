@@ -7,7 +7,7 @@ export function computeAccountBalances(accounts = [], transactions = []) {
       let incomingPaise = 0;
       let outgoingPaise = 0;
       for (const tx of transactions) {
-        if (tx.accountId !== acc.id) continue;
+        if (tx.accountId !== acc.id || tx.status === 'IGNORED') continue;
         if (tx.direction === 'IN') {
           incomingPaise += tx.amountPaise || 0;
         } else {
@@ -55,6 +55,7 @@ export function computeMonthlySummary({
   transactions = [],
 }) {
   const monthTxs = transactions.filter(tx => {
+    if (tx.status === 'IGNORED') return false;
     const d = new Date(tx.occurredAt || tx.createdAt);
     return d.getFullYear() === year && d.getMonth() + 1 === month;
   });

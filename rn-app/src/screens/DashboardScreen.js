@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -31,11 +32,20 @@ export default function DashboardScreen({
   onTogglePrivacy,
   onOpenManualEntry,
   onOpenCategories,
+  onOpenPendingInbox,
+  onOpenStatementImport,
+  onOpenMerchantRules,
   onResetOnboarding,
 }) {
   const scheme = useColorScheme();
   const colors = scheme === 'dark' ? DarkColors : LightColors;
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const [showTools, setShowTools] = useState(false);
+
+  const pendingCount = useMemo(
+    () => (ledgerState.transactions || []).filter(t => t.status === 'PENDING').length,
+    [ledgerState.transactions],
+  );
 
   const accountSummaries = useMemo(
     () => computeAccountBalances(ledgerState.accounts, ledgerState.transactions),
@@ -80,14 +90,13 @@ export default function DashboardScreen({
         </View>
 
         <View style={styles.headerActions}>
-          <Pressable onPress={onOpenCategories} style={styles.pillBtn}>
-            <Text style={styles.pillBtnText}>Categories</Text>
-          </Pressable>
           <Pressable onPress={onTogglePrivacy} style={styles.pillBtn}>
             <Text style={styles.pillBtnText}>{isPrivacy ? 'Show' : 'Hide'}</Text>
           </Pressable>
-          <Pressable onPress={onResetOnboarding} style={styles.pillBtn}>
-            <Text style={styles.pillBtnText}>Reset</Text>
+          <Pressable onPress={() => setShowTools(true)} style={styles.pillBtn}>
+            <Text style={styles.pillBtnText}>
+              Tools{pendingCount > 0 ? ` (${pendingCount})` : ''}
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -220,6 +229,63 @@ export default function DashboardScreen({
           );
         })}
       </View>
+
+      <Modal
+        visible={showTools}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowTools(false)}>
+        <Pressable style={styles.sheetBackdrop} onPress={() => setShowTools(false)}>
+          <View style={styles.sheetCard}>
+            <Text style={styles.sheetTitle}>TapLedger Tools</Text>
+            {[
+              {
+                label: `Pending Inbox${pendingCount > 0 ? ` (${pendingCount})` : ''}`,
+                sub: 'Triage unclassified transactions into Needs / Wants / Savings',
+                action: onOpenPendingInbox,
+              },
+              {
+                label: 'Category Management',
+                sub: 'Add, edit, archive categories & 50/30/20 buckets',
+                action: onOpenCategories,
+              },
+              {
+                label: 'Statement Importer (CSV)',
+                sub: 'Import bank CSV rows into your ledger',
+                action: onOpenStatementImport,
+              },
+              {
+                label: 'Smart Merchant Rules',
+                sub: 'Auto-categorize transactions by keyword',
+                action: onOpenMerchantRules,
+              },
+              {
+                label: 'Reset & Replay Onboarding',
+                sub: 'Clear local state and restart setup',
+                action: onResetOnboarding,
+                danger: true,
+              },
+            ].map(item => (
+              <Pressable
+                key={item.label}
+                style={styles.sheetRow}
+                onPress={() => {
+                  setShowTools(false);
+                  item.action();
+                }}>
+                <Text
+                  style={[
+                    styles.sheetRowTitle,
+                    item.danger && { color: colors.expense },
+                  ]}>
+                  {item.label}
+                </Text>
+                <Text style={styles.sheetRowSub}>{item.sub}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
     </ScrollView>
   );
 }
@@ -321,4 +387,25 @@ const createStyles = colors =>
     catName: { color: colors.text, fontSize: 14, fontWeight: '600' },
     catPct: { fontSize: 12, fontWeight: '700' },
     catSub: { color: colors.textMuted, fontSize: 12, fontWeight: '500' },
+    sheetBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.45)',
+      justifyContent: 'flex-end',
+    },
+    sheetCard: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      padding: Spacing.lg,
+      gap: Spacing.sm,
+    },
+    sheetTitle: { color: colors.text, fontSize: 18, fontWeight: '800', marginBottom: 4 },
+    sheetRow: {
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.outline,
+      gap: 2,
+    },
+    sheetRowTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },
+    sheetRowSub: { color: colors.textMuted, fontSize: 12 },
   });
