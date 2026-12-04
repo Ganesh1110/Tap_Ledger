@@ -417,58 +417,73 @@ export async function upgradeLegacyMpinIfNeeded(pin, storedValue) {
 }
 
 const MAX_MPIN_ATTEMPTS = 5;
+let mpinCheckInFlight = false;
 
 export async function verifyMpinWithLockout(pin, expectedPin, nowMs = Date.now()) {
-  const state = await getMpinLockoutState();
-  if (state.lockedUntilMs > nowMs) {
-    const secondsLeft = Math.max(1, Math.ceil((state.lockedUntilMs - nowMs) / 1000));
+  if (mpinCheckInFlight) {
     return {
       ok: false,
-      lockedOut: true,
-      secondsLeft,
-      lockoutLevel: state.lockoutLevel,
-      errorMessage: `Too many attempts. Try again in ${secondsLeft}s.`,
+      lockedOut: false,
+      busy: true,
+      secondsLeft: 0,
+      errorMessage: 'Checking MPIN...',
     };
   }
+  mpinCheckInFlight = true;
+  try {
+    const state = await getMpinLockoutState();
+    if (state.lockedUntilMs > nowMs) {
+      const secondsLeft = Math.max(1, Math.ceil((state.lockedUntilMs - nowMs) / 1000));
+      return {
+        ok: false,
+        lockedOut: true,
+        secondsLeft,
+        lockoutLevel: state.lockoutLevel,
+        errorMessage: `Too many attempts. Try again in ${secondsLeft}s.`,
+      };
+    }
 
-  if (verifyMpinHash(pin, expectedPin)) {
-    await clearMpinLockoutState();
-    await upgradeLegacyMpinIfNeeded(pin, expectedPin);
-    return { ok: true, lockedOut: false, secondsLeft: 0, errorMessage: null };
-  }
+    if (verifyMpinHash(pin, expectedPin)) {
+      await clearMpinLockoutState();
+      await upgradeLegacyMpinIfNeeded(pin, expectedPin);
+      return { ok: true, lockedOut: false, secondsLeft: 0, errorMessage: null };
+    }
 
-  const nextAttempts = state.attempts + 1;
-  if (nextAttempts >= MAX_MPIN_ATTEMPTS) {
-    const delayMs = getLockoutDelayMs(state.lockoutLevel);
-    const nextLevel = state.lockoutLevel + 1;
-    const until = nowMs + delayMs;
+    const nextAttempts = state.attempts + 1;
+    if (nextAttempts >= MAX_MPIN_ATTEMPTS) {
+      const delayMs = getLockoutDelayMs(state.lockoutLevel);
+      const nextLevel = state.lockoutLevel + 1;
+      const until = nowMs + delayMs;
+      await saveMpinLockoutState({
+        attempts: 0,
+        lockoutLevel: nextLevel,
+        lockedUntilMs: until,
+      });
+      const secondsLeft = Math.ceil(delayMs / 1000);
+      return {
+        ok: false,
+        lockedOut: true,
+        secondsLeft,
+        lockoutLevel: nextLevel,
+        errorMessage: `Too many attempts. Locked for ${secondsLeft}s.`,
+      };
+    }
+
     await saveMpinLockoutState({
-      attempts: 0,
-      lockoutLevel: nextLevel,
-      lockedUntilMs: until,
+      attempts: nextAttempts,
+      lockoutLevel: state.lockoutLevel,
+      lockedUntilMs: 0,
     });
-    const secondsLeft = Math.ceil(delayMs / 1000);
     return {
       ok: false,
-      lockedOut: true,
-      secondsLeft,
-      lockoutLevel: nextLevel,
-      errorMessage: `Too many attempts. Locked for ${secondsLeft}s.`,
+      lockedOut: false,
+      secondsLeft: 0,
+      attemptsLeft: MAX_MPIN_ATTEMPTS - nextAttempts,
+      errorMessage: `Incorrect MPIN (${MAX_MPIN_ATTEMPTS - nextAttempts} tries left)`,
     };
+  } finally {
+    mpinCheckInFlight = false;
   }
-
-  await saveMpinLockoutState({
-    attempts: nextAttempts,
-    lockoutLevel: state.lockoutLevel,
-    lockedUntilMs: 0,
-  });
-  return {
-    ok: false,
-    lockedOut: false,
-    secondsLeft: 0,
-    attemptsLeft: MAX_MPIN_ATTEMPTS - nextAttempts,
-    errorMessage: `Incorrect MPIN (${MAX_MPIN_ATTEMPTS - nextAttempts} tries left)`,
-  };
 }
 
 export async function exportLedgerBackupJson() {

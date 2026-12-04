@@ -29,6 +29,7 @@ export function MpinGate({ expectedPin, onUnlock }) {
   const [lockoutLevel, setLockoutLevel] = useState(0);
   const [lockedUntilMs, setLockedUntilMs] = useState(0);
   const [nowMs, setNowMs] = useState(Date.now());
+  const [isChecking, setIsChecking] = useState(false);
   const [error, setError] = useState(null);
 
   const isLockedOut = lockedUntilMs > nowMs;
@@ -71,28 +72,34 @@ export function MpinGate({ expectedPin, onUnlock }) {
   }, [isLockedOut, lockedUntilMs, lockoutLevel]);
 
   const handleDigit = async d => {
-    if (isLockedOut || pin.length >= 4) return;
+    if (isLockedOut || isChecking || pin.length >= 4) return;
     const next = pin + d;
     setPin(next);
     setError(null);
     if (next.length === 4) {
-      const check = await verifyMpinWithLockout(next, expectedPin);
-      if (check.ok) {
-        setAttempts(0);
-        setLockoutLevel(0);
-        setError(null);
-        onUnlock();
-      } else {
-        setPin('');
-        if (check.lockedOut) {
-          const now = Date.now();
-          setNowMs(now);
-          setLockoutLevel(check.lockoutLevel || lockoutLevel + 1);
-          setLockedUntilMs(now + check.secondsLeft * 1000);
+      setIsChecking(true);
+      try {
+        const check = await verifyMpinWithLockout(next, expectedPin);
+        if (check.busy) return;
+        if (check.ok) {
+          setAttempts(0);
+          setLockoutLevel(0);
+          setError(null);
+          onUnlock();
         } else {
-          setAttempts(MAX_ATTEMPTS - (check.attemptsLeft || 0));
+          setPin('');
+          if (check.lockedOut) {
+            const now = Date.now();
+            setNowMs(now);
+            setLockoutLevel(check.lockoutLevel || lockoutLevel + 1);
+            setLockedUntilMs(now + check.secondsLeft * 1000);
+          } else {
+            setAttempts(MAX_ATTEMPTS - (check.attemptsLeft || 0));
+          }
+          setError(check.errorMessage);
         }
-        setError(check.errorMessage);
+      } finally {
+        setIsChecking(false);
       }
     }
   };
@@ -127,8 +134,8 @@ export function MpinGate({ expectedPin, onUnlock }) {
           {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((key, idx) => (
             <Pressable
               key={idx}
-              style={[styles.keyBtn, isLockedOut && { opacity: 0.45 }]}
-              disabled={!key || isLockedOut}
+              style={[styles.keyBtn, (isLockedOut || isChecking) && { opacity: 0.45 }]}
+              disabled={!key || isLockedOut || isChecking}
               onPress={() => {
                 if (key === '⌫') {
                   setPin(p => p.slice(0, -1));

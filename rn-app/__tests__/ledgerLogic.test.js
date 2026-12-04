@@ -270,5 +270,13 @@ describe('TapLedger JS core logic', () => {
     const cleared = await getMpinLockoutState();
     expect(cleared.attempts).toBe(0);
     expect(cleared.lockoutLevel).toBe(0);
+
+    // Concurrent double-tap ignores the overlapping second call without undercounting
+    const [first, second] = await Promise.all([
+      verifyMpinWithLockout('0000', storedHash, 40_000),
+      verifyMpinWithLockout('0000', storedHash, 40_000),
+    ]);
+    expect(first.attemptsLeft).toBe(4);
+    expect(second.busy).toBe(true);
   });
 });
