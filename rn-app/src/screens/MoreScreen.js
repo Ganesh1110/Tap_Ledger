@@ -4,10 +4,10 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   useColorScheme,
   View,
 } from 'react-native';
+import Text from '../ui/AppText';
 import { ConfirmModal } from '../components';
 import { DarkColors, LightColors, Radius, Spacing } from '../theme/colors';
 import { TAB_BAR_SPACE } from '../ui/theme';

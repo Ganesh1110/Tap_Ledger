@@ -8,11 +8,11 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   TextInput,
   useColorScheme,
   View,
 } from 'react-native';
+import Text from '../ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
@@ -317,32 +317,29 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.topBar}>
-        {step > 0 ? (
-          <Pressable onPress={handleBack} style={styles.backButton} hitSlop={8}>
-            <ArrowLeft size={22} color={colors.text} />
-          </Pressable>
-        ) : (
-          <View style={styles.backButton} />
-        )}
-        <Text style={styles.topBarTitle}>{STEPS[step]}</Text>
-        <View style={styles.topBarRight}>
-          {step > 0 && <Text style={styles.stepCounter}>{step}/5</Text>}
-        </View>
-      </View>
-
       {step > 0 && (
-        <View style={styles.progressDotsRow}>
-          {[1, 2, 3, 4, 5].map(idx => (
-            <View
-              key={idx}
-              style={[
-                styles.progressSegment,
-                idx <= step && { backgroundColor: colors.primary },
-              ]}
-            />
-          ))}
-        </View>
+        <>
+          <View style={styles.topBar}>
+            <Pressable onPress={handleBack} style={styles.backButton} hitSlop={8}>
+              <ArrowLeft size={22} color={colors.text} />
+            </Pressable>
+            <Text style={styles.topBarTitle}>{STEPS[step]}</Text>
+            <View style={styles.topBarRight}>
+              <Text style={styles.stepCounter}>{step}/5</Text>
+            </View>
+          </View>
+          <View style={styles.progressDotsRow}>
+            {[1, 2, 3, 4, 5].map(idx => (
+              <View
+                key={idx}
+                style={[
+                  styles.progressSegment,
+                  idx <= step && { backgroundColor: colors.primary },
+                ]}
+              />
+            ))}
+          </View>
+        </>
       )}
 
       <KeyboardAvoidingView
@@ -356,7 +353,7 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
             <View style={styles.welcomeWrap}>
               <View style={styles.welcomeHero}>
                 <View style={styles.illustrationCenter}>
-                  <WelcomeIllustration size={128} />
+                  <WelcomeIllustration size={168} />
                 </View>
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>100% OFFLINE</Text>
@@ -488,7 +485,9 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
                         <View style={[styles.accTypeBadge, { backgroundColor: colors.primaryContainer }]}>
                           <Landmark size={16} color={colors.primary} />
                         </View>
-                        <Text style={styles.cardTitle}>Bank Account {index + 1}</Text>
+                        <Text style={styles.cardTitle}>
+                          {acc.name.trim() || `Bank Account ${index + 1}`}
+                        </Text>
                       </View>
                       {bankAccounts.length > 1 && (
                         <Pressable onPress={() => removeBankAccount(acc.id)}>
@@ -581,7 +580,9 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
                       <View style={[styles.accTypeBadge, { backgroundColor: colors.expenseContainer }]}>
                         <CreditCard size={16} color={colors.expense} />
                       </View>
-                      <Text style={styles.cardTitle}>Credit Card {index + 1}</Text>
+                      <Text style={styles.cardTitle}>
+                        {card.name.trim() || `Credit Card ${index + 1}`}
+                      </Text>
                     </View>
                     <Pressable onPress={() => removeCreditCard(card.id)}>
                       <Text style={styles.deleteText}>Remove</Text>
@@ -731,14 +732,26 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
               </View>
               <View style={styles.card}>
                 <RowStat label="Monthly Income" value={formatPaiseToRupees(incomePaise)} colors={colors} />
-                <RowStat label="Total Assets" value={formatPaiseToRupees(summary.assetsPaise)} colors={colors} />
-                <RowStat label="Card Liabilities" value={formatPaiseToRupees(summary.liabilitiesPaise)} colors={colors} />
-                <RowStat
-                  label="Starting Net Worth"
-                  value={formatPaiseToRupees(summary.netWorthPaise)}
-                  colors={colors}
-                  bold
-                />
+                {(summary.assetsPaise !== 0 || summary.liabilitiesPaise !== 0) ? (
+                  <>
+                    {summary.assetsPaise !== 0 ? (
+                      <RowStat label="Total Assets" value={formatPaiseToRupees(summary.assetsPaise)} colors={colors} />
+                    ) : null}
+                    {summary.liabilitiesPaise !== 0 ? (
+                      <RowStat label="Card Liabilities" value={formatPaiseToRupees(summary.liabilitiesPaise)} colors={colors} />
+                    ) : null}
+                    <RowStat
+                      label="Starting Net Worth"
+                      value={formatPaiseToRupees(summary.netWorthPaise)}
+                      colors={colors}
+                      bold
+                    />
+                  </>
+                ) : (
+                  <Text style={styles.stepSub}>
+                    You can add account balances anytime from Accounts.
+                  </Text>
+                )}
                 <RowStat
                   label="Total Budgeted"
                   value={formatPaiseToRupees(summary.totalBudgetedPaise)}
@@ -814,7 +827,7 @@ const createStyles = colors =>
       backgroundColor: colors.surfaceContainerHigh,
     },
     scrollContent: { padding: Spacing.md, paddingBottom: Spacing.xl },
-    welcomeWrap: { gap: Spacing.lg, paddingTop: Spacing.sm },
+    welcomeWrap: { gap: Spacing.lg, paddingTop: Spacing.lg },
     welcomeHero: { gap: Spacing.sm },
     illustrationCenter: { alignItems: 'center', marginBottom: 4 },
     badge: {

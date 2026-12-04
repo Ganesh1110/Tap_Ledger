@@ -4,10 +4,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useColorScheme,
   View,
 } from 'react-native';
+import Text from '../ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ConfirmModal, ModalHeader } from '../components';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';

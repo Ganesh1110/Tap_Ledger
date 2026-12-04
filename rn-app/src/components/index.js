@@ -3,9 +3,9 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import Text from '../ui/AppText';
 import { Radius, Spacing } from '../theme/colors';
 import { EmptyIllustration } from '../ui/Illustrations';
 import { useTheme } from '../ui/theme';

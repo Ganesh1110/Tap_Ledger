@@ -5,11 +5,11 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   TextInput,
   useColorScheme,
   View,
 } from 'react-native';
+import Text from '../ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Pin, PinOff } from 'lucide-react-native';
 import { EmptyState, ModalHeader } from '../components';
