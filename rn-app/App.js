@@ -252,9 +252,14 @@ export default function App() {
   };
 
   const handleSetMpin = async pin => {
-    const storedHash = await setStoredMpin(pin);
-    setStoredMpinState(storedHash);
-    showToast('MPIN updated');
+    try {
+      const storedHash = await setStoredMpin(pin);
+      setStoredMpinState(storedHash);
+      showToast('MPIN updated');
+    } catch (err) {
+      showToast(err?.message || 'Could not save MPIN');
+      throw err;
+    }
   };
 
   const handleClearMpin = async () => {

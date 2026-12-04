@@ -19,11 +19,11 @@ import {
   restoreLedgerBackupJson,
   undoLastRestore,
   validateLedgerBackupJson,
+  verifyMpinWithLockout,
 } from '../storage/ledgerStorage';
 import Card from '../ui/Card';
 import { useTheme } from '../ui/theme';
 import { triggerLightHaptic } from '../utils/haptics';
-import { verifyMpinHash } from '../utils/mpinCrypto';
 
 const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 
@@ -51,6 +51,9 @@ export default function BackupRestoreScreen({
   useEffect(() => {
     if (visible) {
       hasRestoreSnapshot().then(setCanUndo);
+    } else {
+      setRestoreMpin('');
+      setError(null);
     }
   }, [visible]);
 
@@ -103,7 +106,7 @@ export default function BackupRestoreScreen({
     }
   };
 
-  const handleRequestRestore = () => {
+  const handleRequestRestore = async () => {
     setError(null);
     setStatus(null);
     try {
@@ -113,8 +116,10 @@ export default function BackupRestoreScreen({
           setError('Enter your 4-digit MPIN to authorize restore.');
           return;
         }
-        if (!verifyMpinHash(restoreMpin, expectedMpin)) {
-          setError('Incorrect MPIN.');
+        const check = await verifyMpinWithLockout(restoreMpin, expectedMpin);
+        if (!check.ok) {
+          setRestoreMpin('');
+          setError(check.errorMessage || 'Incorrect MPIN.');
           return;
         }
       }
@@ -265,7 +270,10 @@ export default function BackupRestoreScreen({
             confirmLabel="Restore"
             destructive
             colors={colors}
-            onCancel={() => setShowConfirmRestore(false)}
+            onCancel={() => {
+              setShowConfirmRestore(false);
+              setRestoreMpin('');
+            }}
             onConfirm={handleConfirmRestore}
           />
 

@@ -11,13 +11,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ModalHeader } from '../components';
 import {
-  clearMpinLockoutState,
   getMpinLockoutState,
   saveMpinLockoutState,
-  upgradeLegacyMpinIfNeeded,
+  verifyMpinWithLockout,
 } from '../storage/ledgerStorage';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
-import { getLockoutDelayMs, verifyMpinHash } from '../utils/mpinCrypto';
 
 const MAX_ATTEMPTS = 5;
 
@@ -78,38 +76,23 @@ export function MpinGate({ expectedPin, onUnlock }) {
     setPin(next);
     setError(null);
     if (next.length === 4) {
-      if (verifyMpinHash(next, expectedPin)) {
+      const check = await verifyMpinWithLockout(next, expectedPin);
+      if (check.ok) {
         setAttempts(0);
         setLockoutLevel(0);
         setError(null);
-        await clearMpinLockoutState();
-        await upgradeLegacyMpinIfNeeded(next, expectedPin);
         onUnlock();
       } else {
-        const nextAttempts = attempts + 1;
-        setAttempts(nextAttempts);
         setPin('');
-        if (nextAttempts >= MAX_ATTEMPTS) {
-          const delayMs = getLockoutDelayMs(lockoutLevel);
-          const nextLevel = lockoutLevel + 1;
-          const until = Date.now() + delayMs;
-          setNowMs(Date.now());
-          setLockoutLevel(nextLevel);
-          setLockedUntilMs(until);
-          await saveMpinLockoutState({
-            attempts: 0,
-            lockoutLevel: nextLevel,
-            lockedUntilMs: until,
-          });
-          setError(`Too many attempts. Locked for ${Math.round(delayMs / 1000)}s.`);
+        if (check.lockedOut) {
+          const now = Date.now();
+          setNowMs(now);
+          setLockoutLevel(check.lockoutLevel || lockoutLevel + 1);
+          setLockedUntilMs(now + check.secondsLeft * 1000);
         } else {
-          await saveMpinLockoutState({
-            attempts: nextAttempts,
-            lockoutLevel,
-            lockedUntilMs: 0,
-          });
-          setError(`Incorrect MPIN (${MAX_ATTEMPTS - nextAttempts} tries left)`);
+          setAttempts(MAX_ATTEMPTS - (check.attemptsLeft || 0));
         }
+        setError(check.errorMessage);
       }
     }
   };
@@ -186,11 +169,15 @@ export function MpinSettingsModal({
       setError('MPINs do not match');
       return;
     }
-    await onSetMpin(newPin);
-    setNewPin('');
-    setConfirmPin('');
-    setError(null);
-    onClose();
+    try {
+      await onSetMpin(newPin);
+      setNewPin('');
+      setConfirmPin('');
+      setError(null);
+      onClose();
+    } catch (err) {
+      setError(err?.message || 'Failed to save MPIN');
+    }
   };
 
   return (

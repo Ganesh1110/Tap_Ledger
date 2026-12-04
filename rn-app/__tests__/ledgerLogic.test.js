@@ -14,6 +14,7 @@ import {
   undoLastRestore,
   upgradeLegacyMpinIfNeeded,
   validateLedgerBackupJson,
+  verifyMpinWithLockout,
 } from '../src/storage/ledgerStorage';
 
 describe('TapLedger JS core logic', () => {
@@ -238,5 +239,36 @@ describe('TapLedger JS core logic', () => {
     expect(getLockoutDelayMs(2)).toBe(600_000);
     expect(getLockoutDelayMs(3)).toBe(3_600_000);
     expect(getLockoutDelayMs(9)).toBe(3_600_000);
+  });
+
+  test('verifyMpinWithLockout refuses wrong MPIN, enforces escalating lockout, and clears on success', async () => {
+    const storedHash = await setStoredMpin('2468');
+
+    // 4 wrong attempts -> refused with remaining tries
+    for (let i = 1; i <= 4; i++) {
+      const res = await verifyMpinWithLockout('0000', storedHash, 1000);
+      expect(res.ok).toBe(false);
+      expect(res.lockedOut).toBe(false);
+      expect(res.attemptsLeft).toBe(5 - i);
+    }
+
+    // 5th wrong attempt -> triggers 30s lockout
+    const locked = await verifyMpinWithLockout('0000', storedHash, 1000);
+    expect(locked.ok).toBe(false);
+    expect(locked.lockedOut).toBe(true);
+    expect(locked.secondsLeft).toBe(30);
+
+    // Even the right MPIN is refused while locked out
+    const duringLockout = await verifyMpinWithLockout('2468', storedHash, 15_000);
+    expect(duringLockout.ok).toBe(false);
+    expect(duringLockout.lockedOut).toBe(true);
+    expect(duringLockout.secondsLeft).toBe(16);
+
+    // After cooldown expires, right MPIN unlocks and resets lockout level
+    const afterCooldown = await verifyMpinWithLockout('2468', storedHash, 35_000);
+    expect(afterCooldown.ok).toBe(true);
+    const cleared = await getMpinLockoutState();
+    expect(cleared.attempts).toBe(0);
+    expect(cleared.lockoutLevel).toBe(0);
   });
 });
