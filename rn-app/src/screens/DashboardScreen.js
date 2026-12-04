@@ -15,7 +15,7 @@ import {
 } from 'lucide-react-native';
 import { EmptyState, ProgressTrack, SectionHeader, SemanticBadge } from '../components';
 import { BudgetBucket } from '../data/referenceCategories';
-import BuddyMoodCard, { BuddyAvatar } from '../ui/BuddyMoodCard';
+import BuddyMoodCard, { getPaceMood, PaceEmblem } from '../ui/BuddyMoodCard';
 import Card from '../ui/Card';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import MoneyText from '../ui/MoneyText';
@@ -29,8 +29,16 @@ import {
 import {
   formatIstDate,
   getIstDateParts,
+  getIstTodayParts,
   MONTH_FULL,
 } from '../utils/istDate';
+
+function getGreeting() {
+  const { hours } = getIstTodayParts();
+  if (hours < 12) return 'Good morning';
+  if (hours < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
 export default function DashboardScreen({
   ledgerState,
@@ -151,7 +159,7 @@ export default function DashboardScreen({
             {MONTH_FULL[selectedMonth - 1]} {selectedYear}
           </Text>
           <Text style={[type.display, { color: colors.text, fontSize: 28 }]}>
-            Hello, human.
+            {getGreeting()}
           </Text>
         </View>
 
@@ -163,7 +171,16 @@ export default function DashboardScreen({
               <Eye size={18} color={colors.textMuted} />
             )}
           </Pressable>
-          {ledgerState.playfulMode ? <BuddyAvatar mood="happy" size={40} /> : null}
+          {ledgerState.playfulMode ? (
+            <PaceEmblem
+              mood={getPaceMood({
+                incomePaise: monthIncomePaise,
+                expensePaise: summary.totalSpentPaise,
+                dailySafePaise: summary.safeDailyPaise,
+              })}
+              size={40}
+            />
+          ) : null}
         </View>
       </View>
 

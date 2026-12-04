@@ -252,8 +252,8 @@ export default function App() {
   };
 
   const handleSetMpin = async pin => {
-    await setStoredMpin(pin);
-    setStoredMpinState(pin);
+    const storedHash = await setStoredMpin(pin);
+    setStoredMpinState(storedHash);
     showToast('MPIN updated');
   };
 

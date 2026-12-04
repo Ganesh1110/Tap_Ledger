@@ -102,9 +102,9 @@ export default function MoreScreen({
       <View style={styles.card}>
         <View style={styles.switchRow}>
           <View style={styles.flex1}>
-            <Text style={styles.rowTitle}>Money Meow Companion</Text>
+            <Text style={styles.rowTitle}>Pace Pulse Coach</Text>
             <Text style={styles.rowSub}>
-              Friendly savings pace card on Home (turn off for professional view)
+              Show pace emblem & savings coach card on Home
             </Text>
           </View>
           <Switch

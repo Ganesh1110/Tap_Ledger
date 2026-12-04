@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -11,6 +11,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ModalHeader } from '../components';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
+import { verifyMpinHash } from '../utils/mpinCrypto';
+
+const MAX_ATTEMPTS = 5;
+const LOCKOUT_MS = 30000;
 
 export function MpinGate({ expectedPin, onUnlock }) {
   const scheme = useColorScheme();
@@ -18,19 +22,52 @@ export function MpinGate({ expectedPin, onUnlock }) {
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [pin, setPin] = useState('');
+  const [attempts, setAttempts] = useState(0);
+  const [lockedUntilMs, setLockedUntilMs] = useState(0);
+  const [nowMs, setNowMs] = useState(Date.now());
   const [error, setError] = useState(null);
 
+  const isLockedOut = lockedUntilMs > nowMs;
+  const secondsLeft = isLockedOut
+    ? Math.max(1, Math.ceil((lockedUntilMs - nowMs) / 1000))
+    : 0;
+
+  useEffect(() => {
+    if (!isLockedOut) return undefined;
+    const timer = setInterval(() => {
+      const t = Date.now();
+      setNowMs(t);
+      if (t >= lockedUntilMs) {
+        setLockedUntilMs(0);
+        setAttempts(0);
+        setError(null);
+      }
+    }, 500);
+    return () => clearInterval(timer);
+  }, [isLockedOut, lockedUntilMs]);
+
   const handleDigit = d => {
-    if (pin.length >= 4) return;
+    if (isLockedOut || pin.length >= 4) return;
     const next = pin + d;
     setPin(next);
     setError(null);
     if (next.length === 4) {
-      if (next === expectedPin) {
+      if (verifyMpinHash(next, expectedPin)) {
+        setAttempts(0);
+        setError(null);
         onUnlock();
       } else {
-        setError('Incorrect MPIN');
+        const nextAttempts = attempts + 1;
+        setAttempts(nextAttempts);
         setPin('');
+        if (nextAttempts >= MAX_ATTEMPTS) {
+          const until = Date.now() + LOCKOUT_MS;
+          setNowMs(Date.now());
+          setLockedUntilMs(until);
+          setError('Too many attempts. Locked for 30s.');
+        } else {
+          setError(`Incorrect MPIN (${MAX_ATTEMPTS - nextAttempts} tries left)`);
+        }
       }
     }
   };
@@ -53,14 +90,20 @@ export function MpinGate({ expectedPin, onUnlock }) {
           ))}
         </View>
 
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {isLockedOut ? (
+          <Text style={styles.errorText}>
+            Too many attempts. Try again in {secondsLeft}s.
+          </Text>
+        ) : error ? (
+          <Text style={styles.errorText}>{error}</Text>
+        ) : null}
 
         <View style={styles.keypad}>
           {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((key, idx) => (
             <Pressable
               key={idx}
-              style={styles.keyBtn}
-              disabled={!key}
+              style={[styles.keyBtn, isLockedOut && { opacity: 0.45 }]}
+              disabled={!key || isLockedOut}
               onPress={() => {
                 if (key === '⌫') {
                   setPin(p => p.slice(0, -1));

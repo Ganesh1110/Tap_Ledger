@@ -135,7 +135,7 @@ export default function StatementImportScreen({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <BuddyAvatar mood="happy" size={44} />
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[type.label, { color: colors.companionText }]}>BUDDY SAYS</Text>
+                <Text style={[type.label, { color: colors.companionText }]}>CSV GUIDE</Text>
                 <Text style={[type.caption, { color: colors.companionText, lineHeight: 17 }]}>
                   Export a CSV from your bank app, pick it below, and we'll preview every row before saving.
                 </Text>

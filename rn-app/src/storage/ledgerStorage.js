@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AdvancePolicy, DEFAULT_CATEGORIES } from '../data/referenceCategories';
+import { hashMpin } from '../utils/mpinCrypto';
 
 const KEYS = {
   ONBOARDING_DONE: '@tapledger/onboarding_done',
@@ -363,7 +364,10 @@ export async function getStoredMpin() {
 }
 
 export async function setStoredMpin(pin) {
-  await AsyncStorage.setItem(KEYS.MPIN, String(pin));
+  const hashed = hashMpin(String(pin));
+  const serialized = JSON.stringify(hashed);
+  await AsyncStorage.setItem(KEYS.MPIN, serialized);
+  return serialized;
 }
 
 export async function clearStoredMpin() {
@@ -385,12 +389,71 @@ export async function exportLedgerBackupJson() {
   );
 }
 
-export async function restoreLedgerBackupJson(rawJson) {
-  const parsed = JSON.parse(rawJson);
-  const data = parsed?.data || parsed;
-  if (!data || !Array.isArray(data.accounts)) {
-    throw new Error('Invalid TapLedger backup JSON');
+export function validateLedgerBackupJson(rawJson) {
+  if (!rawJson || typeof rawJson !== 'string') {
+    throw new Error('Backup content is empty.');
   }
+  let parsed;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    throw new Error('Invalid JSON syntax in backup file.');
+  }
+  const data = parsed?.data || parsed;
+  if (!data || typeof data !== 'object' || !Array.isArray(data.accounts)) {
+    throw new Error('Invalid TapLedger backup: missing accounts list.');
+  }
+  if (data.accounts.length === 0) {
+    throw new Error('Backup contains no accounts.');
+  }
+  for (const acc of data.accounts) {
+    if (!acc || typeof acc.name !== 'string' || !acc.name.trim()) {
+      throw new Error('Invalid account entry in backup.');
+    }
+    if (
+      acc.openingBalancePaise !== undefined &&
+      !Number.isFinite(acc.openingBalancePaise)
+    ) {
+      throw new Error(`Invalid balance for account "${acc.name}".`);
+    }
+  }
+  if (
+    data.incomePaise !== undefined &&
+    (!Number.isFinite(data.incomePaise) || data.incomePaise < 0)
+  ) {
+    throw new Error('Invalid monthly income amount in backup.');
+  }
+  const transactions = data.transactions || [];
+  if (!Array.isArray(transactions)) {
+    throw new Error('Invalid transactions list in backup.');
+  }
+  for (const tx of transactions) {
+    if (
+      !tx ||
+      !Number.isFinite(tx.amountPaise) ||
+      tx.amountPaise < 0 ||
+      !['EXPENSE', 'INCOME', 'TRANSFER'].includes(tx.kind)
+    ) {
+      throw new Error('Backup contains an invalid transaction record.');
+    }
+  }
+  if (data.categories !== undefined && !Array.isArray(data.categories)) {
+    throw new Error('Invalid categories list in backup.');
+  }
+  return {
+    data,
+    summary: {
+      accountsCount: data.accounts.length,
+      transactionsCount: transactions.length,
+      categoriesCount: Array.isArray(data.categories)
+        ? data.categories.length
+        : DEFAULT_CATEGORIES.length,
+    },
+  };
+}
+
+export async function restoreLedgerBackupJson(rawJson) {
+  const { data } = validateLedgerBackupJson(rawJson);
   await saveLedgerState({
     incomePaise: data.incomePaise || 0,
     accounts: data.accounts || [],
@@ -405,6 +468,7 @@ export async function restoreLedgerBackupJson(rawJson) {
     loans: data.loans || [],
     fixedDeposits: data.fixedDeposits || [],
     closedPeriods: data.closedPeriods || [],
+    playfulMode: data.playfulMode !== undefined ? Boolean(data.playfulMode) : true,
     onboardedAt: data.onboardedAt || Date.now(),
   });
   await AsyncStorage.setItem(KEYS.ONBOARDING_DONE, 'true');

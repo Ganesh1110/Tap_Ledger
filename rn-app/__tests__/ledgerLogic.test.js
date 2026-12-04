@@ -2,6 +2,8 @@ import { computeAccountBalances, computeMonthlySummary, computeNetWorth } from '
 import { calculateBucketRebalance, getBucketTargetPaise } from '../src/utils/bucketRebalanceCalculator';
 import { getIstDateParts } from '../src/utils/istDate';
 import { formatPaiseToRupees, parseRupeesToPaise } from '../src/utils/moneyFormatter';
+import { hashMpin, verifyMpinHash } from '../src/utils/mpinCrypto';
+import { restoreLedgerBackupJson, validateLedgerBackupJson } from '../src/storage/ledgerStorage';
 
 describe('TapLedger JS core logic', () => {
   test('parses and formats integer paise in Indian numbering', () => {
@@ -74,5 +76,50 @@ describe('TapLedger JS core logic', () => {
     });
     expect(overflow.success).toBe(false);
     expect(overflow.errorMessage).toContain('Fixed/pinned bills');
+  });
+
+  test('hashes MPIN with unique salt and verifies without plaintext storage', () => {
+    const hashedA = hashMpin('4829');
+    const hashedB = hashMpin('4829');
+    expect(hashedA.salt).not.toBe(hashedB.salt);
+    expect(hashedA.hash).not.toBe('4829');
+    expect(hashedA.hash).not.toBe(hashedB.hash);
+
+    const serialized = JSON.stringify(hashedA);
+    expect(verifyMpinHash('4829', serialized)).toBe(true);
+    expect(verifyMpinHash('0000', serialized)).toBe(false);
+  });
+
+  test('validates backup JSON schema before restoring', async () => {
+    expect(() => validateLedgerBackupJson('not json')).toThrow('Invalid JSON');
+    expect(() => validateLedgerBackupJson(JSON.stringify({ data: { accounts: [] } }))).toThrow(
+      'no accounts',
+    );
+    expect(() =>
+      validateLedgerBackupJson(
+        JSON.stringify({
+          data: {
+            accounts: [{ id: 1, name: 'Bank', openingBalancePaise: 1000_00 }],
+            transactions: [{ id: 1, kind: 'EXPENSE', amountPaise: -50 }],
+          },
+        }),
+      ),
+    ).toThrow('invalid transaction');
+
+    const validJson = JSON.stringify({
+      schemaVersion: 1,
+      data: {
+        incomePaise: 50000_00,
+        accounts: [{ id: 1, name: 'HDFC', type: 'BANK', openingBalancePaise: 12000_00 }],
+        transactions: [{ id: 1, kind: 'EXPENSE', direction: 'OUT', accountId: 1, amountPaise: 250_00 }],
+      },
+    });
+    const checked = validateLedgerBackupJson(validJson);
+    expect(checked.summary.accountsCount).toBe(1);
+    expect(checked.summary.transactionsCount).toBe(1);
+
+    const restored = await restoreLedgerBackupJson(validJson);
+    expect(restored.accounts).toHaveLength(1);
+    expect(restored.transactions).toHaveLength(1);
   });
 });

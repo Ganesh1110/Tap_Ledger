@@ -12,10 +12,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorCodes, isErrorWithCode, pick, types } from '@react-native-documents/picker';
 import { FileUp, Share2 } from 'lucide-react-native';
-import { ModalHeader } from '../components';
+import { ConfirmModal, ModalHeader } from '../components';
 import {
   exportLedgerBackupJson,
   restoreLedgerBackupJson,
+  validateLedgerBackupJson,
 } from '../storage/ledgerStorage';
 import Card from '../ui/Card';
 import { useTheme } from '../ui/theme';
@@ -34,8 +35,19 @@ export default function BackupRestoreScreen({
 
   const [restoreInput, setRestoreInput] = useState('');
   const [pickedName, setPickedName] = useState(null);
+  const [showPaste, setShowPaste] = useState(false);
+  const [showConfirmRestore, setShowConfirmRestore] = useState(false);
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
+
+  const previewSummary = useMemo(() => {
+    if (!restoreInput.trim()) return null;
+    try {
+      return validateLedgerBackupJson(restoreInput).summary;
+    } catch {
+      return null;
+    }
+  }, [restoreInput]);
 
   const handleGenerateAndShare = async () => {
     setError(null);
@@ -62,6 +74,7 @@ export default function BackupRestoreScreen({
       if (!file?.uri) return;
       const response = await fetch(file.uri);
       const text = await response.text();
+      validateLedgerBackupJson(text);
       setRestoreInput(text);
       setPickedName(file.name || 'backup.json');
     } catch (err) {
@@ -72,7 +85,19 @@ export default function BackupRestoreScreen({
     }
   };
 
-  const handleRestore = async () => {
+  const handleRequestRestore = () => {
+    setError(null);
+    setStatus(null);
+    try {
+      validateLedgerBackupJson(restoreInput);
+      setShowConfirmRestore(true);
+    } catch (err) {
+      setError(err.message || 'Invalid backup JSON');
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    setShowConfirmRestore(false);
     setError(null);
     setStatus(null);
     try {
@@ -81,6 +106,7 @@ export default function BackupRestoreScreen({
       onRestored(nextState);
       setRestoreInput('');
       setPickedName(null);
+      setShowPaste(false);
       setStatus('Backup restored successfully.');
     } catch (err) {
       setError(err.message || 'Invalid backup JSON');
@@ -107,7 +133,7 @@ export default function BackupRestoreScreen({
           <Card>
             <Text style={[type.heading, { color: colors.text }]}>Restore From Backup</Text>
             <Text style={[type.caption, { color: colors.textMuted, marginTop: 4, marginBottom: space.md }]}>
-              Choose a TapLedger .json backup file or paste backup text below.
+              Choose a TapLedger .json backup file. Your current ledger will be verified before replacing.
             </Text>
 
             <Pressable style={styles.pickBtn} onPress={handlePickJson}>
@@ -117,26 +143,59 @@ export default function BackupRestoreScreen({
               </Text>
             </Pressable>
 
-            <TextInput
-              style={styles.jsonBox}
-              multiline
-              value={restoreInput}
-              onChangeText={t => {
-                setRestoreInput(t);
-                setError(null);
-              }}
-              placeholder="Or paste backup JSON here..."
-              placeholderTextColor={colors.textMuted}
-              textAlignVertical="top"
-            />
+            {previewSummary ? (
+              <View style={[styles.previewBox, { backgroundColor: colors.primarySoft }]}>
+                <Text style={[type.caption, { color: colors.primary, fontFamily: font.bold }]}>
+                  Valid backup: {previewSummary.accountsCount} account(s) ·{' '}
+                  {previewSummary.transactionsCount} transaction(s) ·{' '}
+                  {previewSummary.categoriesCount} categories
+                </Text>
+              </View>
+            ) : null}
+
+            <Pressable onPress={() => setShowPaste(v => !v)} style={{ marginBottom: space.sm }}>
+              <Text style={[type.caption, { color: colors.textMuted, textDecorationLine: 'underline' }]}>
+                {showPaste ? 'Hide manual JSON paste' : 'Or paste backup JSON manually'}
+              </Text>
+            </Pressable>
+
+            {showPaste ? (
+              <TextInput
+                style={styles.jsonBox}
+                multiline
+                value={restoreInput}
+                onChangeText={t => {
+                  setRestoreInput(t);
+                  setError(null);
+                }}
+                placeholder="Paste backup JSON here..."
+                placeholderTextColor={colors.textMuted}
+                textAlignVertical="top"
+              />
+            ) : null}
 
             <Pressable
               style={[styles.outlinedBtn, !restoreInput.trim() && styles.disabledBtn]}
               disabled={!restoreInput.trim()}
-              onPress={handleRestore}>
+              onPress={handleRequestRestore}>
               <Text style={styles.outlinedBtnText}>Restore Backup</Text>
             </Pressable>
           </Card>
+
+          <ConfirmModal
+            visible={showConfirmRestore}
+            title="Replace current ledger?"
+            message={
+              previewSummary
+                ? `This will replace your current data with ${previewSummary.accountsCount} account(s) and ${previewSummary.transactionsCount} transaction(s) from the backup.`
+                : 'This will replace your current ledger with the selected backup.'
+            }
+            confirmLabel="Restore"
+            destructive
+            colors={colors}
+            onCancel={() => setShowConfirmRestore(false)}
+            onConfirm={handleConfirmRestore}
+          />
 
           {status ? (
             <Text style={[type.caption, { color: colors.income, fontFamily: font.bold, textAlign: 'center' }]}>
@@ -190,6 +249,12 @@ const createStyles = (colors, radius, space, font) =>
       marginBottom: space.md,
     },
     pickBtnText: { color: colors.primary, fontSize: 14, fontFamily: font.bold },
+    previewBox: {
+      borderRadius: radius.md,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      marginBottom: space.md,
+    },
     outlinedBtn: {
       borderWidth: 1,
       borderColor: colors.primary,
