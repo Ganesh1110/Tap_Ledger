@@ -87,10 +87,10 @@ export function SectionHeader({ title, actionLabel, onAction, colors }) {
   );
 }
 
-export function EmptyState({ icon, title, subtitle, actionLabel, onAction, colors }) {
+export function EmptyState({ illustration, title, subtitle, actionLabel, onAction, colors }) {
   return (
     <View style={styles.emptyWrap}>
-      <EmptyIllustration size={84} />
+      {illustration || <EmptyIllustration size={84} />}
       <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
       {subtitle ? (
         <Text style={[styles.emptySub, { color: colors.textMuted }]}>{subtitle}</Text>

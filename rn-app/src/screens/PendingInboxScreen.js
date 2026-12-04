@@ -63,6 +63,8 @@ export default function PendingInboxScreen({
             <EmptyState
               title="All Caught Up"
               subtitle="No pending transactions awaiting review."
+              actionLabel="Back to Ledger"
+              onAction={onClose}
               colors={colors}
             />
           ) : (

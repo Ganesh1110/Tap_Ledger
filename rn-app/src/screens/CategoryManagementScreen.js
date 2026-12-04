@@ -231,13 +231,17 @@ export default function CategoryManagementScreen({
 
         <ScrollView contentContainerStyle={styles.content}>
           {visibleCategories.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>
-                {showArchived
-                  ? 'No archived categories.'
-                  : 'No active categories. Tap "+ Add" to create one.'}
-              </Text>
-            </View>
+            <EmptyState
+              title={showArchived ? 'No archived categories' : 'No active categories'}
+              subtitle={
+                showArchived
+                  ? 'Categories you archive will appear here.'
+                  : 'Create your first category to start tracking budgets.'
+              }
+              actionLabel={showArchived ? 'Show Active' : 'Add Category'}
+              onAction={() => (showArchived ? setShowArchived(false) : openAddModal())}
+              colors={colors}
+            />
           ) : (
             visibleCategories.map(cat => {
               const policyLabel =

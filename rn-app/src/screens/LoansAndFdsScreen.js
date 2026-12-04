@@ -134,7 +134,13 @@ export default function LoansAndFdsScreen({
               ))
             )
           ) : fixedDeposits.length === 0 ? (
-            <Text style={styles.emptyText}>No Fixed Deposits yet. Tap "+ Add" to add an FD.</Text>
+            <EmptyState
+              title="No fixed deposits yet"
+              subtitle="Track maturity amounts, interest rates, and deposit tenure."
+              actionLabel="Add Fixed Deposit"
+              onAction={() => setShowAdd(true)}
+              colors={colors}
+            />
           ) : (
             fixedDeposits.map(fd => (
               <View key={fd.id} style={styles.card}>

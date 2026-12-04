@@ -64,6 +64,7 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
   const [accountsError, setAccountsError] = useState(null);
 
   const [allocations, setAllocations] = useState(() => distributeIncome503020(0));
+  const [hasEditedAllocations, setHasEditedAllocations] = useState(false);
   const [expandedBankIds, setExpandedBankIds] = useState({});
   const [isCommitting, setIsCommitting] = useState(false);
   const [commitError, setCommitError] = useState(null);
@@ -106,9 +107,9 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
         const paise = parseRupeesToPaise(incomeInput, false);
         setIncomePaise(paise);
         setIncomeError(null);
-        // Auto-seed 50/30/20 if allocations are all zero
+        // Auto-seed 50/30/20 if allocations are zero or user hasn't manually edited envelopes
         const currentTotal = Object.values(allocations).reduce((a, b) => a + b, 0);
-        if (currentTotal === 0) {
+        if (currentTotal === 0 || !hasEditedAllocations) {
           setAllocations(distributeIncome503020(paise));
         }
         setStep(2);
@@ -214,6 +215,7 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
   const updateCategoryAllocation = (categoryId, rupeesText) => {
     try {
       const paise = parseRupeesToPaise(rupeesText || '0', true);
+      setHasEditedAllocations(true);
       setAllocations(prev => ({ ...prev, [categoryId]: paise }));
     } catch {
       // Ignore transient invalid typing
