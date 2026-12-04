@@ -259,6 +259,29 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
     }
   };
 
+  const primaryActionLabel =
+    step === 0
+      ? 'Get Started'
+      : step === 1
+      ? 'Continue to Accounts'
+      : step === 2
+      ? 'Continue to Envelopes'
+      : step === 3
+      ? 'Continue'
+      : step === 4
+      ? 'Review Setup'
+      : 'Finish Setup';
+
+  const handlePrimaryPress = () => {
+    if (step === 0) {
+      setStep(1);
+    } else if (step === 5) {
+      handleCommit();
+    } else {
+      handleNext();
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.topBar}>
@@ -270,7 +293,9 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
           <View style={styles.backButton} />
         )}
         <Text style={styles.topBarTitle}>{STEPS[step]}</Text>
-        <View style={styles.backButton} />
+        <View style={styles.topBarRight}>
+          {step > 0 && <Text style={styles.stepCounter}>{step}/5</Text>}
+        </View>
       </View>
 
       {step > 0 && (
@@ -284,28 +309,38 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled">
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
           {step === 0 && (
             <View style={styles.welcomeWrap}>
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>100% OFFLINE · PRIVATE</Text>
+              <View style={styles.welcomeHero}>
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>100% OFFLINE · PRIVATE</Text>
+                </View>
+                <Text style={styles.heroTitle}>TapLedger</Text>
+                <Text style={styles.heroSubtitle}>
+                  Zero-cloud personal finance. Track balances, 50/30/20 budgets, cash-flow
+                  forecasts, and month-close rollovers on your device.
+                </Text>
               </View>
-              <Text style={styles.heroTitle}>TapLedger</Text>
-              <Text style={styles.heroSubtitle}>
-                Zero-cloud personal finance. Track balances, 50/30/20 budgets, cash-flow forecasts,
-                and month-close rollovers on your device.
-              </Text>
 
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>What we will set up</Text>
-                <Text style={styles.bullet}>• Monthly income & 50/30/20 envelopes</Text>
-                <Text style={styles.bullet}>• Bank accounts, cash & credit cards</Text>
-                <Text style={styles.bullet}>• On-device privacy & ledger defaults</Text>
+                <View style={styles.checklistItem}>
+                  <Text style={styles.checklistNum}>1</Text>
+                  <Text style={styles.bullet}>Monthly income & 50/30/20 envelopes</Text>
+                </View>
+                <View style={styles.checklistDivider} />
+                <View style={styles.checklistItem}>
+                  <Text style={styles.checklistNum}>2</Text>
+                  <Text style={styles.bullet}>Bank accounts, cash & credit cards</Text>
+                </View>
+                <View style={styles.checklistDivider} />
+                <View style={styles.checklistItem}>
+                  <Text style={styles.checklistNum}>3</Text>
+                  <Text style={styles.bullet}>On-device privacy & ledger defaults</Text>
+                </View>
               </View>
-
-              <Pressable style={styles.primaryBtn} onPress={() => setStep(1)}>
-                <Text style={styles.primaryBtnText}>Get Started</Text>
-              </Pressable>
             </View>
           )}
 
@@ -350,10 +385,6 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
                   <RowStat label="Savings (20%)" value={formatPaiseToRupees(incomePaise - Math.floor(incomePaise * 0.5) - Math.floor(incomePaise * 0.3))} colors={colors} />
                 </View>
               )}
-
-              <Pressable style={styles.primaryBtn} onPress={handleNext}>
-                <Text style={styles.primaryBtnText}>Continue to Accounts</Text>
-              </Pressable>
             </View>
           )}
 
@@ -487,10 +518,6 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
               </Pressable>
 
               {accountsError ? <Text style={styles.errorText}>{accountsError}</Text> : null}
-
-              <Pressable style={styles.primaryBtn} onPress={handleNext}>
-                <Text style={styles.primaryBtnText}>Continue to Envelopes</Text>
-              </Pressable>
             </View>
           )}
 
@@ -507,30 +534,38 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
                 {formatPaiseToRupees(incomePaise)}
               </Text>
 
-              {[BudgetBucket.NEEDS, BudgetBucket.WANTS, BudgetBucket.SAVINGS].map(bucket => (
-                <View key={bucket} style={styles.card}>
-                  <Text style={styles.cardTitle}>{bucket}</Text>
-                  {DEFAULT_CATEGORIES.filter(c => c.bucket === bucket).map(cat => {
-                    const rupees = Math.floor((allocations[cat.id] || 0) / 100);
-                    return (
-                      <View key={cat.id} style={styles.envelopeRow}>
-                        <Text style={styles.envelopeName}>{cat.name}</Text>
-                        <TextInput
-                          style={styles.envelopeInput}
-                          defaultValue={String(rupees)}
-                          key={`${cat.id}-${rupees}`}
-                          onEndEditing={e => updateCategoryAllocation(cat.id, e.nativeEvent.text)}
-                          keyboardType="number-pad"
-                        />
-                      </View>
-                    );
-                  })}
-                </View>
-              ))}
-
-              <Pressable style={styles.primaryBtn} onPress={handleNext}>
-                <Text style={styles.primaryBtnText}>Continue</Text>
-              </Pressable>
+              {[BudgetBucket.NEEDS, BudgetBucket.WANTS, BudgetBucket.SAVINGS].map(bucket => {
+                const bucketCats = DEFAULT_CATEGORIES.filter(c => c.bucket === bucket);
+                const bucketTotalPaise = bucketCats.reduce(
+                  (sum, cat) => sum + (allocations[cat.id] || 0),
+                  0,
+                );
+                return (
+                  <View key={bucket} style={styles.card}>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.cardTitle}>{bucket}</Text>
+                      <Text style={styles.bucketSubtotal}>
+                        {formatPaiseToRupees(bucketTotalPaise)}
+                      </Text>
+                    </View>
+                    {bucketCats.map(cat => {
+                      const rupees = Math.floor((allocations[cat.id] || 0) / 100);
+                      return (
+                        <View key={cat.id} style={styles.envelopeRow}>
+                          <Text style={styles.envelopeName}>{cat.name}</Text>
+                          <TextInput
+                            style={styles.envelopeInput}
+                            defaultValue={String(rupees)}
+                            key={`${cat.id}-${rupees}`}
+                            onEndEditing={e => updateCategoryAllocation(cat.id, e.nativeEvent.text)}
+                            keyboardType="number-pad"
+                          />
+                        </View>
+                      );
+                    })}
+                  </View>
+                );
+              })}
             </View>
           )}
 
@@ -552,10 +587,6 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
                 </Text>
                 <Text style={styles.bullet}>• Encrypted local backups anytime from Settings.</Text>
               </View>
-
-              <Pressable style={styles.primaryBtn} onPress={handleNext}>
-                <Text style={styles.primaryBtnText}>Review Setup</Text>
-              </Pressable>
             </View>
           )}
 
@@ -580,20 +611,22 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
               </View>
 
               {commitError ? <Text style={styles.errorText}>{commitError}</Text> : null}
-
-              <Pressable
-                style={[styles.primaryBtn, isCommitting && styles.disabledBtn]}
-                disabled={isCommitting}
-                onPress={handleCommit}>
-                {isCommitting ? (
-                  <ActivityIndicator color={colors.onPrimary} />
-                ) : (
-                  <Text style={styles.primaryBtnText}>Finish Setup</Text>
-                )}
-              </Pressable>
             </View>
           )}
         </ScrollView>
+
+        <View style={styles.footer}>
+          <Pressable
+            style={[styles.primaryBtn, isCommitting && styles.disabledBtn]}
+            disabled={isCommitting}
+            onPress={handlePrimaryPress}>
+            {isCommitting ? (
+              <ActivityIndicator color={colors.onPrimary} />
+            ) : (
+              <Text style={styles.primaryBtnText}>{primaryActionLabel}</Text>
+            )}
+          </Pressable>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -626,13 +659,16 @@ const createStyles = colors =>
       borderBottomWidth: 1,
       borderBottomColor: colors.outline,
     },
-    backButton: { width: 64 },
+    backButton: { width: 64, minHeight: 44, justifyContent: 'center' },
     backText: { color: colors.primary, fontSize: 15, fontWeight: '600' },
     topBarTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
+    topBarRight: { width: 64, alignItems: 'flex-end', justifyContent: 'center' },
+    stepCounter: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
     progressTrack: { height: 4, backgroundColor: colors.surfaceContainerHigh, width: '100%' },
     progressFill: { height: 4, backgroundColor: colors.primary },
     scrollContent: { padding: Spacing.md, paddingBottom: Spacing.xl },
-    welcomeWrap: { gap: Spacing.md, paddingTop: Spacing.lg },
+    welcomeWrap: { gap: Spacing.lg, paddingTop: Spacing.lg },
+    welcomeHero: { gap: Spacing.sm },
     badge: {
       alignSelf: 'flex-start',
       backgroundColor: colors.primaryContainer,
@@ -643,6 +679,27 @@ const createStyles = colors =>
     badgeText: { color: colors.onPrimaryContainer, fontSize: 11, fontWeight: '700' },
     heroTitle: { color: colors.text, fontSize: 34, fontWeight: '800' },
     heroSubtitle: { color: colors.textMuted, fontSize: 15, lineHeight: 22 },
+    checklistItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: 6 },
+    checklistNum: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.primaryContainer,
+      color: colors.onPrimaryContainer,
+      textAlign: 'center',
+      lineHeight: 24,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    checklistDivider: { height: 1, backgroundColor: colors.outline },
+    bucketSubtotal: { color: colors.primary, fontSize: 13, fontWeight: '700' },
+    footer: {
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.sm,
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.outline,
+    },
     stepWrap: { gap: Spacing.md },
     stepHeading: { color: colors.text, fontSize: 22, fontWeight: '700' },
     stepSub: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
