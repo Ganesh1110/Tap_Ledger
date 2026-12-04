@@ -2,13 +2,15 @@ import { computeAccountBalances, computeMonthlySummary, computeNetWorth } from '
 import { calculateBucketRebalance, getBucketTargetPaise } from '../src/utils/bucketRebalanceCalculator';
 import { getIstDateParts } from '../src/utils/istDate';
 import { formatPaiseToRupees, parseRupeesToPaise } from '../src/utils/moneyFormatter';
-import { hashMpin, isLegacyPlainMpin, verifyMpinHash } from '../src/utils/mpinCrypto';
+import { getLockoutDelayMs, hashMpin, isLegacyPlainMpin, verifyMpinHash } from '../src/utils/mpinCrypto';
 import {
   clearMpinLockoutState,
   getMpinLockoutState,
   hasRestoreSnapshot,
+  resetOnboardingState,
   restoreLedgerBackupJson,
   saveMpinLockoutState,
+  setStoredMpin,
   undoLastRestore,
   upgradeLegacyMpinIfNeeded,
   validateLedgerBackupJson,
@@ -196,5 +198,45 @@ describe('TapLedger JS core logic', () => {
     const rolledBack = await undoLastRestore();
     expect(rolledBack.accounts[0].name).toBe('Original Bank');
     expect(await hasRestoreSnapshot()).toBe(false);
+  });
+
+  test('restore with no prior ledger clears stale snapshot, and reset clears lockout & snapshot', async () => {
+    const backup = JSON.stringify({
+      data: {
+        incomePaise: 50000_00,
+        accounts: [{ id: 1, name: 'Primary Bank', type: 'BANK', openingBalancePaise: 1000_00 }],
+        transactions: [],
+      },
+    });
+    // Create an initial ledger + snapshot via two restores
+    await restoreLedgerBackupJson(backup);
+    await restoreLedgerBackupJson(backup);
+    expect(await hasRestoreSnapshot()).toBe(true);
+
+    // Set lockout and verify reset clears both lockout and snapshot
+    await saveMpinLockoutState({ attempts: 4, lockoutLevel: 2, lockedUntilMs: 9999999999999 });
+    await resetOnboardingState();
+    expect(await hasRestoreSnapshot()).toBe(false);
+    const afterResetLockout = await getMpinLockoutState();
+    expect(afterResetLockout.attempts).toBe(0);
+    expect(afterResetLockout.lockoutLevel).toBe(0);
+
+    // Restore on an empty ledger (no prior ledger) must NOT leave any snapshot
+    await restoreLedgerBackupJson(backup);
+    expect(await hasRestoreSnapshot()).toBe(false);
+
+    // setStoredMpin clears any stale lockout
+    await saveMpinLockoutState({ attempts: 3, lockoutLevel: 1, lockedUntilMs: 0 });
+    await setStoredMpin('5678');
+    const afterSetPin = await getMpinLockoutState();
+    expect(afterSetPin.attempts).toBe(0);
+    expect(afterSetPin.lockoutLevel).toBe(0);
+
+    // Escalating lockout delays
+    expect(getLockoutDelayMs(0)).toBe(30_000);
+    expect(getLockoutDelayMs(1)).toBe(120_000);
+    expect(getLockoutDelayMs(2)).toBe(600_000);
+    expect(getLockoutDelayMs(3)).toBe(3_600_000);
+    expect(getLockoutDelayMs(9)).toBe(3_600_000);
   });
 });

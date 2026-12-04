@@ -369,6 +369,7 @@ export async function setStoredMpin(pin) {
   const hashed = hashMpin(String(pin));
   const serialized = JSON.stringify(hashed);
   await AsyncStorage.setItem(KEYS.MPIN, serialized);
+  await AsyncStorage.removeItem(KEYS.MPIN_LOCKOUT);
   return serialized;
 }
 
@@ -378,22 +379,31 @@ export async function clearStoredMpin() {
 
 export async function getMpinLockoutState() {
   const raw = await AsyncStorage.getItem(KEYS.MPIN_LOCKOUT);
-  if (!raw) return { attempts: 0, lockedUntilMs: 0 };
+  if (!raw) return { attempts: 0, lockoutLevel: 0, lockedUntilMs: 0 };
   try {
     const parsed = JSON.parse(raw);
     return {
       attempts: Number(parsed?.attempts) || 0,
+      lockoutLevel: Number(parsed?.lockoutLevel) || 0,
       lockedUntilMs: Number(parsed?.lockedUntilMs) || 0,
     };
   } catch {
-    return { attempts: 0, lockedUntilMs: 0 };
+    return { attempts: 0, lockoutLevel: 0, lockedUntilMs: 0 };
   }
 }
 
-export async function saveMpinLockoutState({ attempts, lockedUntilMs }) {
+export async function saveMpinLockoutState({
+  attempts,
+  lockoutLevel = 0,
+  lockedUntilMs,
+}) {
   await AsyncStorage.setItem(
     KEYS.MPIN_LOCKOUT,
-    JSON.stringify({ attempts: Number(attempts) || 0, lockedUntilMs: Number(lockedUntilMs) || 0 }),
+    JSON.stringify({
+      attempts: Number(attempts) || 0,
+      lockoutLevel: Number(lockoutLevel) || 0,
+      lockedUntilMs: Number(lockedUntilMs) || 0,
+    }),
   );
 }
 
@@ -424,6 +434,9 @@ export async function exportLedgerBackupJson() {
 export function validateLedgerBackupJson(rawJson) {
   if (!rawJson || typeof rawJson !== 'string') {
     throw new Error('Backup content is empty.');
+  }
+  if (rawJson.length > 5 * 1024 * 1024) {
+    throw new Error('Backup file is too large (max 5 MB).');
   }
   let parsed;
   try {
@@ -499,6 +512,8 @@ export async function restoreLedgerBackupJson(rawJson) {
   const previous = await loadLedgerState();
   if (previous) {
     await AsyncStorage.setItem(KEYS.RESTORE_SNAPSHOT, JSON.stringify(previous));
+  } else {
+    await AsyncStorage.removeItem(KEYS.RESTORE_SNAPSHOT);
   }
   await saveLedgerState({
     incomePaise: data.incomePaise || 0,
@@ -549,5 +564,7 @@ export async function resetOnboardingState() {
     KEYS.ONBOARDING_DONE,
     KEYS.LEDGER_STATE,
     KEYS.MPIN,
+    KEYS.MPIN_LOCKOUT,
+    KEYS.RESTORE_SNAPSHOT,
   ]);
 }

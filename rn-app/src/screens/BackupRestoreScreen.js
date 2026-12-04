@@ -212,7 +212,7 @@ export default function BackupRestoreScreen({
                 style={[styles.outlinedBtn, { marginTop: space.sm, borderColor: colors.warning }]}
                 onPress={handleUndoRestore}>
                 <Text style={[styles.outlinedBtnText, { color: colors.warning }]}>
-                  Undo Last Restore
+                  Undo Last Restore (discards post-restore edits)
                 </Text>
               </Pressable>
             ) : null}

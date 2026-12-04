@@ -1,4 +1,5 @@
 /* eslint-disable no-bitwise */
+/* global globalThis */
 // Pure-JS SHA-256 + iterated salted hashing for offline 4-digit MPIN storage.
 
 const K = [
@@ -95,12 +96,28 @@ export function sha256Hex(ascii) {
     .join('');
 }
 
-export function generateSalt(length = 16) {
-  let out = '';
-  for (let i = 0; i < length; i++) {
-    out += Math.floor(Math.random() * 16).toString(16);
+export function generateSalt(byteLength = 16) {
+  const bytes = new Uint8Array(byteLength);
+  if (globalThis.crypto && typeof globalThis.crypto.getRandomValues === 'function') {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < byteLength; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
   }
-  return out;
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+const LOCKOUT_DELAYS_MS = [
+  30 * 1000,
+  2 * 60 * 1000,
+  10 * 60 * 1000,
+  60 * 60 * 1000,
+];
+
+export function getLockoutDelayMs(lockoutLevel = 0) {
+  const idx = Math.min(Math.max(0, lockoutLevel), LOCKOUT_DELAYS_MS.length - 1);
+  return LOCKOUT_DELAYS_MS[idx];
 }
 
 export function hashMpin(pin, salt = generateSalt()) {

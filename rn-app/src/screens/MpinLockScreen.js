@@ -17,10 +17,9 @@ import {
   upgradeLegacyMpinIfNeeded,
 } from '../storage/ledgerStorage';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
-import { verifyMpinHash } from '../utils/mpinCrypto';
+import { getLockoutDelayMs, verifyMpinHash } from '../utils/mpinCrypto';
 
 const MAX_ATTEMPTS = 5;
-const LOCKOUT_MS = 30000;
 
 export function MpinGate({ expectedPin, onUnlock }) {
   const scheme = useColorScheme();
@@ -29,6 +28,7 @@ export function MpinGate({ expectedPin, onUnlock }) {
 
   const [pin, setPin] = useState('');
   const [attempts, setAttempts] = useState(0);
+  const [lockoutLevel, setLockoutLevel] = useState(0);
   const [lockedUntilMs, setLockedUntilMs] = useState(0);
   const [nowMs, setNowMs] = useState(Date.now());
   const [error, setError] = useState(null);
@@ -43,6 +43,7 @@ export function MpinGate({ expectedPin, onUnlock }) {
     getMpinLockoutState().then(state => {
       if (!mounted) return;
       const now = Date.now();
+      setLockoutLevel(state.lockoutLevel || 0);
       if (state.lockedUntilMs > now) {
         setAttempts(state.attempts);
         setLockedUntilMs(state.lockedUntilMs);
@@ -65,11 +66,11 @@ export function MpinGate({ expectedPin, onUnlock }) {
         setLockedUntilMs(0);
         setAttempts(0);
         setError(null);
-        clearMpinLockoutState();
+        saveMpinLockoutState({ attempts: 0, lockoutLevel, lockedUntilMs: 0 });
       }
     }, 500);
     return () => clearInterval(timer);
-  }, [isLockedOut, lockedUntilMs]);
+  }, [isLockedOut, lockedUntilMs, lockoutLevel]);
 
   const handleDigit = async d => {
     if (isLockedOut || pin.length >= 4) return;
@@ -79,6 +80,7 @@ export function MpinGate({ expectedPin, onUnlock }) {
     if (next.length === 4) {
       if (verifyMpinHash(next, expectedPin)) {
         setAttempts(0);
+        setLockoutLevel(0);
         setError(null);
         await clearMpinLockoutState();
         await upgradeLegacyMpinIfNeeded(next, expectedPin);
@@ -88,13 +90,24 @@ export function MpinGate({ expectedPin, onUnlock }) {
         setAttempts(nextAttempts);
         setPin('');
         if (nextAttempts >= MAX_ATTEMPTS) {
-          const until = Date.now() + LOCKOUT_MS;
+          const delayMs = getLockoutDelayMs(lockoutLevel);
+          const nextLevel = lockoutLevel + 1;
+          const until = Date.now() + delayMs;
           setNowMs(Date.now());
+          setLockoutLevel(nextLevel);
           setLockedUntilMs(until);
-          await saveMpinLockoutState({ attempts: nextAttempts, lockedUntilMs: until });
-          setError('Too many attempts. Locked for 30s.');
+          await saveMpinLockoutState({
+            attempts: 0,
+            lockoutLevel: nextLevel,
+            lockedUntilMs: until,
+          });
+          setError(`Too many attempts. Locked for ${Math.round(delayMs / 1000)}s.`);
         } else {
-          await saveMpinLockoutState({ attempts: nextAttempts, lockedUntilMs: 0 });
+          await saveMpinLockoutState({
+            attempts: nextAttempts,
+            lockoutLevel,
+            lockedUntilMs: 0,
+          });
           setError(`Incorrect MPIN (${MAX_ATTEMPTS - nextAttempts} tries left)`);
         }
       }
