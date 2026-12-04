@@ -7,7 +7,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { FileSpreadsheet } from 'lucide-react-native';
+import {
+  ChevronLeft,
+  ChevronRight,
+  FileSpreadsheet,
+} from 'lucide-react-native';
 import { EmptyState } from '../components';
 import { DEFAULT_CATEGORIES } from '../data/referenceCategories';
 import Card from '../ui/Card';
@@ -15,7 +19,12 @@ import { CategoryIcon } from '../ui/CategoryIcon';
 import MoneyText from '../ui/MoneyText';
 import SpendBarChart from '../ui/SpendBarChart';
 import { TAB_BAR_SPACE, useTheme } from '../ui/theme';
-import { formatIstDate, getIstDateParts } from '../utils/istDate';
+import {
+  formatIstDate,
+  getIstDateParts,
+  getIstTodayParts,
+  MONTH_FULL,
+} from '../utils/istDate';
 
 export default function TransactionsScreen({
   transactions = [],
@@ -32,6 +41,11 @@ export default function TransactionsScreen({
     [colors, radius, space, font],
   );
 
+  const todayIst = useMemo(() => getIstTodayParts(), []);
+  const [viewMode, setViewMode] = useState('LIST'); // 'LIST' | 'CALENDAR'
+  const [calYear, setCalYear] = useState(todayIst.year);
+  const [calMonth, setCalMonth] = useState(todayIst.month);
+  const [selectedDay, setSelectedDay] = useState(null);
   const [query, setQuery] = useState('');
   const [filterKind, setFilterKind] = useState('ALL');
 
@@ -58,13 +72,53 @@ export default function TransactionsScreen({
     return transactions.filter(tx => {
       if (tx.status === 'IGNORED') return false;
       if (filterKind !== 'ALL' && tx.kind !== filterKind) return false;
+      if (viewMode === 'CALENDAR' && selectedDay != null) {
+        const p = getIstDateParts(tx.occurredAt || tx.createdAt);
+        if (p.year !== calYear || p.month !== calMonth || p.day !== selectedDay) {
+          return false;
+        }
+      }
       if (!q) return true;
       const merch = (tx.merchant || '').toLowerCase();
       const cat = (categoryMap[tx.categoryId] || '').toLowerCase();
       const acc = (accountMap[tx.accountId] || '').toLowerCase();
       return merch.includes(q) || cat.includes(q) || acc.includes(q);
     });
-  }, [transactions, filterKind, query, categoryMap, accountMap]);
+  }, [transactions, filterKind, query, categoryMap, accountMap, viewMode, selectedDay, calYear, calMonth]);
+
+  const calendarGrid = useMemo(() => {
+    const firstWeekday = new Date(Date.UTC(calYear, calMonth - 1, 1)).getUTCDay();
+    const daysInMonth = new Date(Date.UTC(calYear, calMonth, 0)).getUTCDate();
+    const daily = {};
+    for (const tx of transactions) {
+      if (tx.status === 'IGNORED' || tx.status === 'PENDING') continue;
+      const p = getIstDateParts(tx.occurredAt || tx.createdAt);
+      if (p.year !== calYear || p.month !== calMonth) continue;
+      if (!daily[p.day]) daily[p.day] = { incomePaise: 0, expensePaise: 0 };
+      if (tx.kind === 'INCOME' || tx.direction === 'IN') {
+        daily[p.day].incomePaise += tx.amountPaise || 0;
+      } else if (tx.kind === 'EXPENSE') {
+        daily[p.day].expensePaise += tx.amountPaise || 0;
+      }
+    }
+    const cells = [];
+    for (let i = 0; i < firstWeekday; i++) cells.push({ empty: true, key: `e-${i}` });
+    for (let d = 1; d <= daysInMonth; d++) {
+      cells.push({ day: d, key: `d-${d}`, ...(daily[d] || { incomePaise: 0, expensePaise: 0 }) });
+    }
+    while (cells.length % 7 !== 0) cells.push({ empty: true, key: `t-${cells.length}` });
+    return cells;
+  }, [transactions, calYear, calMonth]);
+
+  const shiftCalMonth = delta => {
+    setSelectedDay(null);
+    let m = calMonth + delta;
+    let y = calYear;
+    if (m < 1) { m = 12; y -= 1; }
+    else if (m > 12) { m = 1; y += 1; }
+    setCalYear(y);
+    setCalMonth(m);
+  };
 
   const last7DaysBars = useMemo(() => {
     const now = Date.now();
@@ -95,6 +149,25 @@ export default function TransactionsScreen({
         </Pressable>
       </View>
 
+      <View style={styles.segmentRow}>
+        {[
+          { key: 'LIST', label: 'List' },
+          { key: 'CALENDAR', label: 'Calendar' },
+        ].map(tab => {
+          const active = viewMode === tab.key;
+          return (
+            <Pressable
+              key={tab.key}
+              style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+              onPress={() => setViewMode(tab.key)}>
+              <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
       {pendingCount > 0 && (
         <Pressable style={styles.pendingBanner} onPress={onOpenPendingInbox}>
           <Text style={styles.pendingText}>
@@ -104,21 +177,90 @@ export default function TransactionsScreen({
         </Pressable>
       )}
 
-      <TextInput
-        style={styles.search}
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search merchant, category, account..."
-        placeholderTextColor={colors.textMuted}
-      />
-
-      {transactions.length > 0 && (
-        <Card>
-          <Text style={[type.label, { color: colors.textMuted, marginBottom: space.sm }]}>
-            Last 7 Days Spend
-          </Text>
-          <SpendBarChart items={last7DaysBars} height={62} primaryColor={colors.primary} />
+      {viewMode === 'CALENDAR' ? (
+        <Card style={{ padding: space.md }}>
+          <View style={styles.calHeader}>
+            <Pressable onPress={() => shiftCalMonth(-1)} hitSlop={8} style={styles.calNavBtn}>
+              <ChevronLeft size={16} color={colors.text} />
+            </Pressable>
+            <Text style={[type.heading, { color: colors.text }]}>
+              {MONTH_FULL[calMonth - 1]} {calYear}
+            </Text>
+            <Pressable onPress={() => shiftCalMonth(1)} hitSlop={8} style={styles.calNavBtn}>
+              <ChevronRight size={16} color={colors.text} />
+            </Pressable>
+          </View>
+          <View style={styles.calWeekRow}>
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(w => (
+              <Text key={w} style={[type.caption, styles.calWeekLabel, { color: colors.textMuted }]}>
+                {w}
+              </Text>
+            ))}
+          </View>
+          <View style={styles.calGrid}>
+            {calendarGrid.map(cell => {
+              if (cell.empty) {
+                return <View key={cell.key} style={styles.calCell} />;
+              }
+              const isSelected = selectedDay === cell.day;
+              const incRupees = Math.round((cell.incomePaise || 0) / 100);
+              const expRupees = Math.round((cell.expensePaise || 0) / 100);
+              return (
+                <Pressable
+                  key={cell.key}
+                  style={[
+                    styles.calCell,
+                    isSelected && { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+                  ]}
+                  onPress={() => setSelectedDay(isSelected ? null : cell.day)}>
+                  <Text
+                    style={[
+                      styles.calDayNum,
+                      { color: isSelected ? colors.primary : colors.text },
+                    ]}>
+                    {cell.day}
+                  </Text>
+                  {incRupees > 0 ? (
+                    <Text style={[styles.calAmt, { color: colors.income }]} numberOfLines={1}>
+                      +{incRupees}
+                    </Text>
+                  ) : null}
+                  {expRupees > 0 ? (
+                    <Text style={[styles.calAmt, { color: colors.expense }]} numberOfLines={1}>
+                      -{expRupees}
+                    </Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+          {selectedDay != null ? (
+            <Pressable onPress={() => setSelectedDay(null)} style={{ marginTop: 8, alignSelf: 'flex-end' }}>
+              <Text style={[type.caption, { color: colors.primary, fontFamily: font.bold }]}>
+                Showing {selectedDay} {MONTH_FULL[calMonth - 1]} · Clear filter
+              </Text>
+            </Pressable>
+          ) : null}
         </Card>
+      ) : (
+        <>
+          <TextInput
+            style={styles.search}
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search merchant, category, account..."
+            placeholderTextColor={colors.textMuted}
+          />
+
+          {transactions.length > 0 && (
+            <Card>
+              <Text style={[type.label, { color: colors.textMuted, marginBottom: space.sm }]}>
+                Last 7 Days Spend
+              </Text>
+              <SpendBarChart items={last7DaysBars} height={62} primaryColor={colors.primary} />
+            </Card>
+          )}
+        </>
       )}
 
       <View style={styles.filterRow}>
@@ -272,4 +414,49 @@ const createStyles = (colors, radius, space, font) =>
       justifyContent: 'center',
     },
     txLeft: { flex: 1, paddingRight: 8, gap: 2 },
+    segmentRow: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: radius.md,
+      padding: 4,
+      gap: 4,
+    },
+    segmentBtn: {
+      flex: 1,
+      paddingVertical: 7,
+      borderRadius: radius.sm,
+      alignItems: 'center',
+    },
+    segmentBtnActive: { backgroundColor: colors.surface },
+    segmentText: { color: colors.textMuted, fontSize: 13, fontFamily: font.semibold },
+    segmentTextActive: { color: colors.text, fontFamily: font.bold },
+    calHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 8,
+    },
+    calNavBtn: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    calWeekRow: { flexDirection: 'row', marginBottom: 4 },
+    calWeekLabel: { flex: 1, textAlign: 'center', fontSize: 11 },
+    calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+    calCell: {
+      width: '14.285%',
+      minHeight: 42,
+      paddingVertical: 3,
+      paddingHorizontal: 2,
+      alignItems: 'center',
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: 'transparent',
+    },
+    calDayNum: { fontSize: 11.5, fontFamily: font.bold },
+    calAmt: { fontSize: 9, fontFamily: font.semibold },
   });

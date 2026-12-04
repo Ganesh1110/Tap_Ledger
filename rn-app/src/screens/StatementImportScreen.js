@@ -10,8 +10,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorCodes, isErrorWithCode, pick, types } from '@react-native-documents/picker';
-import { FileUp } from 'lucide-react-native';
+import { ChevronRight, FileDown, FileUp } from 'lucide-react-native';
 import { ModalHeader } from '../components';
+import { BuddyAvatar } from '../ui/BuddyMoodCard';
 import Card from '../ui/Card';
 import MoneyText from '../ui/MoneyText';
 import { useTheme } from '../ui/theme';
@@ -130,6 +131,18 @@ export default function StatementImportScreen({
         />
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Card style={{ backgroundColor: colors.companionBg }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <BuddyAvatar mood="happy" size={44} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[type.label, { color: colors.companionText }]}>BUDDY SAYS</Text>
+                <Text style={[type.caption, { color: colors.companionText, lineHeight: 17 }]}>
+                  Export a CSV from your bank app, pick it below, and we'll preview every row before saving.
+                </Text>
+              </View>
+            </View>
+          </Card>
+
           <Card>
             <Text style={[type.label, { color: colors.textMuted, marginBottom: space.sm }]}>
               Target Account
@@ -151,20 +164,91 @@ export default function StatementImportScreen({
             </View>
           </Card>
 
-          <Card>
-            <Text style={[type.heading, { color: colors.text }]}>Choose CSV File</Text>
-            <Text style={[type.caption, { color: colors.textMuted, marginTop: 4, marginBottom: space.md }]}>
-              Select a bank CSV export (Date, Description, Amount, Type) or paste rows below.
-            </Text>
-            <Pressable style={styles.pickBtn} onPress={handlePickCsv}>
-              <FileUp size={18} color={colors.primary} />
-              <Text style={styles.pickBtnText}>
-                {pickedFileName ? `Selected: ${pickedFileName}` : 'Choose .CSV File'}
+          <Text style={[type.label, { color: colors.textMuted }]}>CHOOSE A FILE</Text>
+
+          <Card onPress={handlePickCsv} style={styles.actionRowCard}>
+            <View style={[styles.actionIcon, { backgroundColor: colors.warningSoft }]}>
+              <FileUp size={18} color={colors.warning} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[type.body, { color: colors.text, fontFamily: font.bold }]}>
+                {pickedFileName ? `Selected: ${pickedFileName}` : 'Pick a .csv file'}
               </Text>
-            </Pressable>
+              <Text style={[type.caption, { color: colors.textMuted }]}>
+                From Files · Downloads · Drive
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.textMuted} />
+          </Card>
+
+          <Card
+            onPress={() => {
+              setCsvText(SAMPLE_CSV);
+              setPickedFileName('sample_statement.csv');
+              setStatusMessage(null);
+              setErrorMsg(null);
+            }}
+            style={styles.actionRowCard}>
+            <View style={[styles.actionIcon, { backgroundColor: colors.surfaceAlt }]}>
+              <FileDown size={18} color={colors.text} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[type.body, { color: colors.text, fontFamily: font.bold }]}>
+                Load sample template
+              </Text>
+              <Text style={[type.caption, { color: colors.textMuted }]}>
+                Filled-in example you can inspect or edit
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.textMuted} />
+          </Card>
+
+          <Card>
+            <Text style={[type.label, { color: colors.textMuted, marginBottom: space.sm }]}>
+              WHAT YOUR CSV NEEDS
+            </Text>
+            {[
+              { name: 'Date', tag: 'REQUIRED', desc: 'e.g. 2026-12-01' },
+              { name: 'Description', tag: 'REQUIRED', desc: 'Merchant or narration text' },
+              { name: 'Amount', tag: 'REQUIRED', desc: 'Positive number in ₹' },
+              { name: 'Type', tag: 'OPTIONAL', desc: 'DEBIT or CREDIT (defaults to DEBIT)' },
+            ].map((spec, idx) => (
+              <View
+                key={spec.name}
+                style={[
+                  styles.specRow,
+                  idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+                ]}>
+                <View style={{ width: 110, gap: 4 }}>
+                  <Text style={[type.caption, { color: colors.text, fontFamily: font.bold }]}>
+                    {spec.name}
+                  </Text>
+                  <View
+                    style={[
+                      styles.specPill,
+                      {
+                        backgroundColor:
+                          spec.tag === 'REQUIRED' ? colors.expenseSoft : colors.surfaceAlt,
+                      },
+                    ]}>
+                    <Text
+                      style={{
+                        fontSize: 9.5,
+                        fontFamily: font.extrabold,
+                        color: spec.tag === 'REQUIRED' ? colors.expense : colors.textMuted,
+                      }}>
+                      {spec.tag}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={[type.caption, { color: colors.textMuted, flex: 1 }]}>
+                  {spec.desc}
+                </Text>
+              </View>
+            ))}
 
             <TextInput
-              style={styles.csvInput}
+              style={[styles.csvInput, { marginTop: space.md }]}
               multiline
               value={csvText}
               onChangeText={t => {
@@ -276,4 +360,29 @@ const createStyles = (colors, radius, space, font) =>
     },
     disabledBtn: { opacity: 0.5 },
     primaryBtnText: { color: colors.onPrimary, fontSize: 15, fontFamily: font.bold },
+    actionRowCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      padding: space.md,
+    },
+    actionIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    specRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 10,
+      gap: 8,
+    },
+    specPill: {
+      alignSelf: 'flex-start',
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
   });

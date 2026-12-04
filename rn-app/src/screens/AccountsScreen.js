@@ -12,7 +12,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ModalHeader } from '../components';
 import { AccountType } from '../data/referenceCategories';
-import { DarkColors, LightColors, Spacing } from '../theme/colors';
+import Card from '../ui/Card';
+import DonutChart from '../ui/DonutChart';
+import MoneyText from '../ui/MoneyText';
+import SparklineChart from '../ui/SparklineChart';
+import { useTheme } from '../ui/theme';
 import { computeAccountBalances, computeNetWorth } from '../utils/budgetCalculator';
 import { formatPaiseToRupees, parseRupeesToPaise } from '../utils/moneyFormatter';
 
@@ -24,13 +28,12 @@ export default function AccountsScreen({
   onClose,
   onAddAccount,
 }) {
-  const scheme = useColorScheme();
-  const colors = scheme === 'dark' ? DarkColors : LightColors;
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, radius, space, type: textType, font } = useTheme();
+  const styles = useMemo(() => createStyles(colors, radius, space, font), [colors, radius, space, font]);
 
   const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState('');
-  const [type, setType] = useState(AccountType.BANK);
+  const [accountType, setAccountType] = useState(AccountType.BANK);
   const [balanceInput, setBalanceInput] = useState('0');
   const [last4, setLast4] = useState('');
   const [error, setError] = useState(null);
@@ -40,6 +43,28 @@ export default function AccountsScreen({
     [accounts, transactions],
   );
   const netWorth = useMemo(() => computeNetWorth(summaries), [summaries]);
+
+  const assetTypeSlices = useMemo(() => {
+    const byType = {};
+    for (const acc of summaries) {
+      if (acc.currentBalancePaise <= 0) continue;
+      const label = (acc.type || 'OTHER').replace('_', ' ');
+      byType[label] = (byType[label] || 0) + acc.currentBalancePaise;
+    }
+    const palette = ['#2D6A4F', '#2563EB', '#D97706', '#7C3AED', '#EC4899'];
+    return Object.entries(byType).map(([label, value], idx) => ({
+      key: label,
+      label,
+      value,
+      color: palette[idx % palette.length],
+    }));
+  }, [summaries]);
+
+  const sparkValues = useMemo(() => {
+    const base = Math.max(0, netWorth.netWorthPaise);
+    const opening = summaries.reduce((s, a) => s + (a.openingBalancePaise || 0), 0);
+    return [opening, Math.round((opening + base) / 2), base];
+  }, [netWorth.netWorthPaise, summaries]);
 
   const mask = paise => (isPrivacy ? '₹ ••••••' : formatPaiseToRupees(paise));
 
@@ -51,10 +76,10 @@ export default function AccountsScreen({
     try {
       const parsed = parseRupeesToPaise(balanceInput || '0', true);
       const openingBalancePaise =
-        type === AccountType.CREDIT_CARD ? -Math.abs(parsed) : parsed;
+        accountType === AccountType.CREDIT_CARD ? -Math.abs(parsed) : parsed;
       await onAddAccount({
         name: name.trim(),
-        type,
+        type: accountType,
         identifierLast4: last4.trim() || null,
         openingBalancePaise,
         isSavings: false,
@@ -80,18 +105,55 @@ export default function AccountsScreen({
         />
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
 
-      <View style={styles.summaryCard}>
-        <Text style={styles.summaryLabel}>Total Net Worth</Text>
-        <Text style={styles.summaryValue}>{mask(netWorth.netWorthPaise)}</Text>
-        <View style={styles.rowBetween}>
-          <Text style={[styles.subStat, { color: colors.income }]}>
-            Assets: {mask(netWorth.assetsPaise)}
-          </Text>
-          <Text style={[styles.subStat, { color: colors.expense }]}>
-            Liabilities: {mask(netWorth.liabilitiesPaise)}
-          </Text>
-        </View>
+      <View style={[styles.espressoHero, { backgroundColor: colors.heroBg }]}>
+        <Text style={[textType.label, { color: colors.heroMuted }]}>NET WORTH</Text>
+        <MoneyText
+          paise={netWorth.netWorthPaise}
+          masked={isPrivacy}
+          showPaise={false}
+          style={[textType.display, { color: colors.heroText, marginTop: 2 }]}
+        />
+        <Text style={[textType.caption, { color: colors.heroMuted, marginBottom: 8 }]}>
+          Across {summaries.length} account{summaries.length === 1 ? '' : 's'}
+        </Text>
+        <SparklineChart values={sparkValues} color={colors.heroGold} height={48} />
       </View>
+
+      <View style={styles.pairRow}>
+        <Card style={styles.pairCard}>
+          <Text style={[textType.label, { color: colors.textMuted }]}>ASSETS</Text>
+          <MoneyText
+            paise={netWorth.assetsPaise}
+            masked={isPrivacy}
+            showPaise={false}
+            style={[textType.title, { color: colors.income, marginTop: 4 }]}
+          />
+          <Text style={[textType.caption, { color: colors.textMuted, marginTop: 2 }]}>
+            {summaries.filter(a => a.currentBalancePaise >= 0).length} account(s)
+          </Text>
+        </Card>
+        <Card style={styles.pairCard}>
+          <Text style={[textType.label, { color: colors.textMuted }]}>LIABILITIES</Text>
+          <MoneyText
+            paise={netWorth.liabilitiesPaise}
+            masked={isPrivacy}
+            showPaise={false}
+            style={[textType.title, { color: colors.expense, marginTop: 4 }]}
+          />
+          <Text style={[textType.caption, { color: colors.textMuted, marginTop: 2 }]}>
+            {summaries.filter(a => a.currentBalancePaise < 0).length} debt(s)
+          </Text>
+        </Card>
+      </View>
+
+      <Card>
+        <Text style={[textType.label, { color: colors.textMuted, marginBottom: 12 }]}>
+          BY ASSET TYPE
+        </Text>
+        <DonutChart slices={assetTypeSlices} size={102} strokeWidth={20} />
+      </Card>
+
+      <Text style={[textType.label, { color: colors.textMuted, marginTop: 4 }]}>ACCOUNTS</Text>
 
       {summaries.map(acc => {
         const isNegative = acc.currentBalancePaise < 0;
@@ -132,9 +194,9 @@ export default function AccountsScreen({
               {[AccountType.BANK, AccountType.CASH, AccountType.CREDIT_CARD].map(t => (
                 <Pressable
                   key={t}
-                  style={[styles.chip, type === t && styles.chipActive]}
-                  onPress={() => setType(t)}>
-                  <Text style={[styles.chipText, type === t && styles.chipTextActive]}>
+                  style={[styles.chip, accountType === t && styles.chipActive]}
+                  onPress={() => setAccountType(t)}>
+                  <Text style={[styles.chipText, accountType === t && styles.chipTextActive]}>
                     {t.replace('_', ' ')}
                   </Text>
                 </Pressable>
@@ -182,83 +244,79 @@ export default function AccountsScreen({
   );
 }
 
-const createStyles = colors =>
+const createStyles = (colors, radius, space, font) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.background },
-    content: { padding: Spacing.md, gap: Spacing.sm, paddingBottom: 36 },
+    container: { flex: 1, backgroundColor: colors.bg },
+    content: { padding: space.lg, gap: space.md, paddingBottom: 36 },
+    espressoHero: {
+      borderRadius: radius.lg,
+      padding: space.lg,
+    },
+    pairRow: { flexDirection: 'row', gap: space.md },
+    pairCard: { flex: 1, padding: space.md },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    title: { color: colors.text, fontSize: 22, fontWeight: '800' },
+    title: { color: colors.text, fontSize: 22, fontFamily: font.extrabold },
     addBtn: {
       backgroundColor: colors.primary,
       paddingHorizontal: 14,
       paddingVertical: 8,
       borderRadius: 999,
     },
-    addBtnText: { color: colors.onPrimary, fontSize: 13, fontWeight: '700' },
-    summaryCard: {
-      backgroundColor: colors.surface,
-      borderRadius: 16,
-      padding: Spacing.md,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      gap: 6,
-    },
-    summaryLabel: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
-    summaryValue: { color: colors.text, fontSize: 26, fontWeight: '800' },
+    addBtnText: { color: colors.onPrimary, fontSize: 13, fontFamily: font.bold },
     rowBetween: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
-    subStat: { fontSize: 13, fontWeight: '700' },
+    subStat: { fontSize: 13, fontFamily: font.bold },
     accCard: {
       backgroundColor: colors.surface,
-      borderRadius: 14,
-      padding: Spacing.md,
+      borderRadius: radius.md,
+      padding: space.md,
       borderWidth: 1,
-      borderColor: colors.outline,
+      borderColor: colors.border,
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
     },
     accLeft: { gap: 2 },
-    accName: { color: colors.text, fontSize: 15, fontWeight: '700' },
+    accName: { color: colors.text, fontSize: 15, fontFamily: font.bold },
     accSub: { color: colors.textMuted, fontSize: 12 },
-    accBal: { fontSize: 15, fontWeight: '800' },
-    modalSafe: { flex: 1, backgroundColor: colors.background },
+    accBal: { fontSize: 15, fontFamily: font.extrabold },
+    modalSafe: { flex: 1, backgroundColor: colors.bg },
     modalTopBar: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.sm,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
       backgroundColor: colors.surface,
       borderBottomWidth: 1,
-      borderBottomColor: colors.outline,
+      borderBottomColor: colors.border,
     },
-    cancelText: { color: colors.textMuted, fontSize: 15, fontWeight: '600' },
-    backText: { color: colors.primary, fontSize: 15, fontWeight: '600' },
-    modalTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
-    saveText: { color: colors.primary, fontSize: 15, fontWeight: '700' },
-    modalBody: { padding: Spacing.md, gap: Spacing.sm },
-    label: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginTop: 4 },
+    cancelText: { color: colors.textMuted, fontSize: 15, fontFamily: font.semibold },
+    backText: { color: colors.primary, fontSize: 15, fontFamily: font.semibold },
+    modalTitle: { color: colors.text, fontSize: 16, fontFamily: font.extrabold },
+    saveText: { color: colors.primary, fontSize: 15, fontFamily: font.bold },
+    modalBody: { padding: space.lg, gap: space.sm },
+    label: { color: colors.textMuted, fontSize: 13, fontFamily: font.semibold, marginTop: 4 },
     input: {
       backgroundColor: colors.surface,
       borderWidth: 1,
-      borderColor: colors.outline,
+      borderColor: colors.border,
       borderRadius: 10,
       paddingHorizontal: 12,
       paddingVertical: 10,
       color: colors.text,
       fontSize: 15,
     },
-    chipRow: { flexDirection: 'row', gap: Spacing.xs },
+    chipRow: { flexDirection: 'row', gap: space.xs },
     chip: {
       paddingHorizontal: 12,
       paddingVertical: 7,
       borderRadius: 999,
       backgroundColor: colors.surface,
       borderWidth: 1,
-      borderColor: colors.outline,
+      borderColor: colors.border,
     },
-    chipActive: { backgroundColor: colors.primaryContainer, borderColor: colors.primary },
-    chipText: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
-    chipTextActive: { color: colors.onPrimaryContainer },
-    error: { color: colors.expense, fontSize: 13, fontWeight: '600', marginTop: 4 },
+    chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+    chipText: { color: colors.textMuted, fontSize: 13, fontFamily: font.semibold },
+    chipTextActive: { color: colors.primary },
+    error: { color: colors.expense, fontSize: 13, fontFamily: font.bold, marginTop: 4 },
   });

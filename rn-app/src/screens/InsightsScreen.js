@@ -10,16 +10,18 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Plus } from 'lucide-react-native';
-import { EmptyState } from '../components';
+import { EmptyState, ProgressTrack } from '../components';
+import { BuddyAvatar } from '../ui/BuddyMoodCard';
 import Card from '../ui/Card';
 import { CategoryIcon } from '../ui/CategoryIcon';
+import DivergingNetChart from '../ui/DivergingNetChart';
+import DonutChart from '../ui/DonutChart';
 import MoneyText from '../ui/MoneyText';
 import ProgressRing from '../ui/ProgressRing';
-import SpendBarChart from '../ui/SpendBarChart';
 import { TAB_BAR_SPACE, useTheme } from '../ui/theme';
 import { computeMonthlySummary } from '../utils/budgetCalculator';
 import { computeCashFlowForecast } from '../utils/cashFlowForecast';
-import { getIstDateParts } from '../utils/istDate';
+import { getIstDateParts, MONTH_FULL } from '../utils/istDate';
 import { parseRupeesToPaise } from '../utils/moneyFormatter';
 
 export default function InsightsScreen({
@@ -35,6 +37,7 @@ export default function InsightsScreen({
     [colors, radius, space, font],
   );
 
+  const [reportTab, setReportTab] = useState('EXPENSE'); // 'EXPENSE' | 'INCOME' | 'NET'
   const [showAddSub, setShowAddSub] = useState(false);
   const [subName, setSubName] = useState('');
   const [subAmount, setSubAmount] = useState('');
@@ -78,6 +81,38 @@ export default function InsightsScreen({
       ? Math.max(0, forecast.projectedEndOfMonthBalancePaise) / forecast.currentLiquidBalancePaise
       : 0;
 
+  const totalMonthIncomePaise = useMemo(() => {
+    let inc = 0;
+    for (const tx of ledgerState.transactions || []) {
+      if (tx.status === 'IGNORED' || tx.status === 'PENDING') continue;
+      const p = getIstDateParts(tx.occurredAt || tx.createdAt);
+      if (p.year === selectedYear && p.month === selectedMonth && (tx.kind === 'INCOME' || tx.direction === 'IN')) {
+        inc += tx.amountPaise || 0;
+      }
+    }
+    return inc > 0 ? inc : ledgerState.incomePaise || 0;
+  }, [ledgerState.transactions, ledgerState.incomePaise, selectedYear, selectedMonth]);
+
+  const netSavedPaise = totalMonthIncomePaise - monthlySummary.totalSpentPaise;
+  const savedPct =
+    totalMonthIncomePaise > 0
+      ? Math.max(0, Math.round((netSavedPaise / totalMonthIncomePaise) * 100))
+      : 0;
+
+  const expenseDonutSlices = useMemo(() => {
+    const sliceColors = ['#C94A2D', '#7C3AED', '#EC4899', '#2563EB', '#14B8A6', '#D97706'];
+    return [...monthlySummary.categorySummaries]
+      .filter(c => c.spentPaise > 0)
+      .sort((a, b) => b.spentPaise - a.spentPaise)
+      .map((c, idx) => ({
+        key: c.id,
+        label: c.name,
+        value: c.spentPaise,
+        color: sliceColors[idx % sliceColors.length],
+        category: c,
+      }));
+  }, [monthlySummary.categorySummaries]);
+
   const sixMonthBars = useMemo(() => {
     const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const result = [];
@@ -94,14 +129,14 @@ export default function InsightsScreen({
         if (tx.status === 'IGNORED') continue;
         const p = getIstDateParts(tx.occurredAt || tx.createdAt);
         if (p.year === y && p.month === m) {
-          if (tx.kind === 'INCOME') inc += tx.amountPaise || 0;
+          if (tx.kind === 'INCOME' || tx.direction === 'IN') inc += tx.amountPaise || 0;
           if (tx.kind === 'EXPENSE') exp += tx.amountPaise || 0;
         }
       }
       result.push({
         label: shortMonths[m - 1],
-        primaryPaise: inc || (offset === 0 ? ledgerState.incomePaise : 0),
-        secondaryPaise: exp,
+        incomePaise: inc || (offset === 0 ? ledgerState.incomePaise : 0),
+        expensePaise: exp,
       });
     }
     return result;
@@ -137,12 +172,211 @@ export default function InsightsScreen({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
-        <Text style={[type.title, { color: colors.text }]}>Insights & Forecast</Text>
+        <View>
+          <Text style={[type.label, { color: colors.textMuted }]}>REPORTS</Text>
+          <Text style={[type.title, { color: colors.text }]}>
+            {reportTab === 'EXPENSE'
+              ? 'Expense'
+              : reportTab === 'INCOME'
+              ? 'Income'
+              : 'Net income'}
+          </Text>
+        </View>
         <Pressable style={styles.addBtn} onPress={() => setShowAddSub(true)}>
           <Plus size={14} color={colors.onPrimary} />
           <Text style={styles.addBtnText}>Bill</Text>
         </Pressable>
       </View>
+
+      {/* Segmented Control: Expense | Income | Net */}
+      <View style={styles.segmentRow}>
+        {[
+          { key: 'EXPENSE', label: 'Expense' },
+          { key: 'INCOME', label: 'Income' },
+          { key: 'NET', label: 'Net' },
+        ].map(tab => {
+          const active = reportTab === tab.key;
+          return (
+            <Pressable
+              key={tab.key}
+              style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+              onPress={() => setReportTab(tab.key)}>
+              <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {reportTab === 'EXPENSE' && (
+        <>
+          <View style={[styles.espressoHero, { backgroundColor: colors.heroBg }]}>
+            <View style={styles.espressoTop}>
+              <View style={{ flex: 1 }}>
+                <Text style={[type.label, { color: colors.heroMuted }]}>
+                  TOTAL SPENT · {MONTH_FULL[selectedMonth - 1]} {selectedYear}
+                </Text>
+                <MoneyText
+                  paise={monthlySummary.totalSpentPaise}
+                  masked={isPrivacy}
+                  showPaise={false}
+                  style={[type.display, { color: colors.heroText, marginTop: 4 }]}
+                />
+              </View>
+              {ledgerState.playfulMode ? (
+                <BuddyAvatar
+                  mood={monthlySummary.totalSpentPaise > totalMonthIncomePaise ? 'cautious' : 'calm'}
+                  size={56}
+                />
+              ) : null}
+            </View>
+            {ledgerState.playfulMode && topCategories.length > 0 ? (
+              <View style={[styles.quoteBox, { borderLeftColor: colors.expense }]}>
+                <Text style={[type.caption, { color: colors.heroText, lineHeight: 18 }]}>
+                  "{topCategories[0].name} led this month's spending. No shame — just awareness."
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          <Card>
+            <Text style={[type.label, { color: colors.textMuted, marginBottom: space.md }]}>
+              BREAKDOWN
+            </Text>
+            <DonutChart slices={expenseDonutSlices} />
+            {expenseDonutSlices.length > 0 ? (
+              <View style={{ marginTop: space.lg, gap: space.md }}>
+                {expenseDonutSlices.map(slice => {
+                  const pct =
+                    monthlySummary.totalSpentPaise > 0
+                      ? (slice.value * 100) / monthlySummary.totalSpentPaise
+                      : 0;
+                  return (
+                    <View key={slice.key} style={{ gap: 6 }}>
+                      <View style={styles.breakdownRow}>
+                        <View style={styles.breakdownLeft}>
+                          <CategoryIcon
+                            category={slice.category}
+                            size={32}
+                            iconSize={16}
+                            colorOverride={slice.color}
+                          />
+                          <Text style={[type.body, { color: colors.text, fontFamily: font.semibold }]}>
+                            {slice.label}
+                          </Text>
+                        </View>
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <MoneyText
+                            paise={slice.value}
+                            masked={isPrivacy}
+                            showPaise={false}
+                            style={[type.body, { color: colors.text, fontFamily: font.bold }]}
+                          />
+                          <Text style={[type.caption, { color: colors.textMuted }]}>
+                            {pct.toFixed(1)}%
+                          </Text>
+                        </View>
+                      </View>
+                      <ProgressTrack
+                        percent={Math.min(100, Math.round(pct))}
+                        color={slice.color}
+                        trackColor={colors.surfaceAlt}
+                      />
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
+          </Card>
+        </>
+      )}
+
+      {reportTab === 'INCOME' && (
+        <View style={[styles.espressoHero, { backgroundColor: colors.heroBg }]}>
+          <Text style={[type.label, { color: colors.heroMuted }]}>
+            TOTAL INCOME · {MONTH_FULL[selectedMonth - 1]} {selectedYear}
+          </Text>
+          <MoneyText
+            paise={totalMonthIncomePaise}
+            masked={isPrivacy}
+            showPaise={false}
+            style={[type.display, { color: colors.heroText, marginTop: 4 }]}
+          />
+          <Text style={[type.caption, { color: colors.heroMuted, marginTop: 6 }]}>
+            Net retained after expenses:{' '}
+            {isPrivacy ? '••••' : `${savedPct}%`}
+          </Text>
+        </View>
+      )}
+
+      {reportTab === 'NET' && (
+        <>
+          <Card style={{ backgroundColor: colors.incomeSoft }}>
+            <Text style={[type.label, { color: colors.income }]}>
+              NET · {MONTH_FULL[selectedMonth - 1]} {selectedYear}
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
+              <MoneyText
+                paise={netSavedPaise}
+                masked={isPrivacy}
+                showSign
+                showPaise={false}
+                style={[type.display, { color: netSavedPaise >= 0 ? colors.income : colors.expense }]}
+              />
+              <Text style={[type.caption, { color: colors.textMuted }]}>
+                {netSavedPaise >= 0 ? 'saved' : 'deficit'}
+              </Text>
+            </View>
+            <Text style={[type.caption, { color: colors.text, marginTop: 6 }]}>
+              You kept {savedPct}% of what came in this month.
+            </Text>
+          </Card>
+
+          <Card>
+            <Text style={[type.label, { color: colors.textMuted, marginBottom: space.sm }]}>
+              INCOME VS. EXPENSE (6M)
+            </Text>
+            <DivergingNetChart items={sixMonthBars} />
+
+            <View style={styles.tableHeader}>
+              <Text style={[type.label, { color: colors.textMuted, flex: 1 }]}>PERIOD</Text>
+              <Text style={[type.label, { color: colors.textMuted, flex: 1, textAlign: 'right' }]}>INCOME</Text>
+              <Text style={[type.label, { color: colors.textMuted, flex: 1, textAlign: 'right' }]}>EXPENSE</Text>
+              <Text style={[type.label, { color: colors.textMuted, flex: 1, textAlign: 'right' }]}>NET</Text>
+            </View>
+            {[...sixMonthBars].reverse().slice(0, 4).map(row => {
+              const net = row.incomePaise - row.expensePaise;
+              return (
+                <View key={row.label} style={styles.tableRow}>
+                  <Text style={[type.caption, { color: colors.text, flex: 1, fontFamily: font.semibold }]}>
+                    {row.label}
+                  </Text>
+                  <MoneyText
+                    paise={row.incomePaise}
+                    masked={isPrivacy}
+                    showPaise={false}
+                    style={[type.caption, { color: colors.income, flex: 1, textAlign: 'right' }]}
+                  />
+                  <MoneyText
+                    paise={-row.expensePaise}
+                    masked={isPrivacy}
+                    showPaise={false}
+                    style={[type.caption, { color: colors.expense, flex: 1, textAlign: 'right' }]}
+                  />
+                  <MoneyText
+                    paise={net}
+                    showSign
+                    masked={isPrivacy}
+                    showPaise={false}
+                    style={[type.caption, { color: colors.text, flex: 1, textAlign: 'right', fontFamily: font.bold }]}
+                  />
+                </View>
+              );
+            })}
+          </Card>
+        </>
+      )}
 
       {/* Hero: End-of-Month Cash-Flow Forecast Ring */}
       <Card>
@@ -231,54 +465,6 @@ export default function InsightsScreen({
           type={type}
           font={font}
         />
-      </Card>
-
-      {/* 6-Month Income vs Spend Chart */}
-      <Card>
-        <Text style={[type.heading, { color: colors.text, marginBottom: space.xs }]}>
-          6-Month Income vs. Spend
-        </Text>
-        <Text style={[type.caption, { color: colors.textMuted, marginBottom: space.md }]}>
-          Green: Income · Rose: Expenses
-        </Text>
-        <SpendBarChart
-          items={sixMonthBars}
-          primaryColor={colors.income}
-          secondaryColor={colors.expense}
-        />
-      </Card>
-
-      {/* Top Spending Categories */}
-      <Card>
-        <Text style={[type.heading, { color: colors.text, marginBottom: space.sm }]}>
-          Top Spending Categories
-        </Text>
-        {topCategories.length === 0 ? (
-          <Text style={[type.caption, { color: colors.textMuted }]}>
-            No expenses logged for this month yet.
-          </Text>
-        ) : (
-          topCategories.map((cat, idx) => (
-            <View
-              key={cat.id}
-              style={[
-                styles.listRow,
-                idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-              ]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: 8 }}>
-                <CategoryIcon category={cat} size={30} iconSize={15} />
-                <Text style={[type.body, { color: colors.text }]} numberOfLines={1}>
-                  {cat.name}
-                </Text>
-              </View>
-              <MoneyText
-                paise={cat.spentPaise}
-                masked={isPrivacy}
-                style={[type.body, { color: colors.expense, fontFamily: font.bold }]}
-              />
-            </View>
-          ))
-        )}
       </Card>
 
       {/* Tracked Subscriptions & Bills */}
@@ -437,5 +623,52 @@ const createStyles = (colors, radius, space, font) =>
       color: colors.text,
       fontSize: 15,
       fontFamily: font.medium,
+    },
+    segmentRow: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: radius.md,
+      padding: 4,
+      gap: 4,
+    },
+    segmentBtn: {
+      flex: 1,
+      paddingVertical: 8,
+      borderRadius: radius.sm,
+      alignItems: 'center',
+    },
+    segmentBtnActive: { backgroundColor: colors.surface },
+    segmentText: { color: colors.textMuted, fontSize: 13, fontFamily: font.semibold },
+    segmentTextActive: { color: colors.text, fontFamily: font.bold },
+    espressoHero: {
+      borderRadius: radius.lg,
+      padding: space.lg,
+      gap: space.md,
+    },
+    espressoTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    quoteBox: {
+      borderLeftWidth: 3,
+      paddingLeft: 12,
+      paddingVertical: 2,
+    },
+    breakdownRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    breakdownLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: 8 },
+    tableHeader: {
+      flexDirection: 'row',
+      paddingTop: space.md,
+      marginTop: space.md,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+      paddingBottom: 6,
+    },
+    tableRow: {
+      flexDirection: 'row',
+      paddingVertical: 6,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
     },
   });

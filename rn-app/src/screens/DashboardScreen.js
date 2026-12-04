@@ -7,9 +7,6 @@ import {
   View,
 } from 'react-native';
 import {
-  ArrowDownLeft,
-  ArrowLeftRight,
-  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -18,7 +15,9 @@ import {
 } from 'lucide-react-native';
 import { EmptyState, ProgressTrack, SectionHeader, SemanticBadge } from '../components';
 import { BudgetBucket } from '../data/referenceCategories';
+import BuddyMoodCard, { BuddyAvatar } from '../ui/BuddyMoodCard';
 import Card from '../ui/Card';
+import { CategoryIcon } from '../ui/CategoryIcon';
 import MoneyText from '../ui/MoneyText';
 import ProgressRing from '../ui/ProgressRing';
 import { TAB_BAR_SPACE, useTheme } from '../ui/theme';
@@ -27,14 +26,11 @@ import {
   computeMonthlySummary,
   computeNetWorth,
 } from '../utils/budgetCalculator';
-import { formatIstDate, getIstTodayParts, MONTH_FULL } from '../utils/istDate';
-
-function getGreeting() {
-  const { hours } = getIstTodayParts();
-  if (hours < 12) return 'Good morning';
-  if (hours < 17) return 'Good afternoon';
-  return 'Good evening';
-}
+import {
+  formatIstDate,
+  getIstDateParts,
+  MONTH_FULL,
+} from '../utils/istDate';
 
 export default function DashboardScreen({
   ledgerState,
@@ -91,6 +87,34 @@ export default function DashboardScreen({
     () => Object.fromEntries((ledgerState.accounts || []).map(a => [a.id, a.name])),
     [ledgerState.accounts],
   );
+  const categoryMap = useMemo(
+    () => Object.fromEntries((ledgerState.categories || []).map(c => [c.id, c])),
+    [ledgerState.categories],
+  );
+
+  const { monthIncomePaise, prevIncomePaise, prevExpensePaise } = useMemo(() => {
+    const prevMonth = selectedMonth === 1 ? 12 : selectedMonth - 1;
+    const prevYear = selectedMonth === 1 ? selectedYear - 1 : selectedYear;
+    let curInc = 0;
+    let pInc = 0;
+    let pExp = 0;
+    for (const tx of ledgerState.transactions || []) {
+      if (tx.status === 'IGNORED' || tx.status === 'PENDING') continue;
+      const p = getIstDateParts(tx.occurredAt || tx.createdAt);
+      const isIncome = tx.kind === 'INCOME' || tx.direction === 'IN';
+      if (p.year === selectedYear && p.month === selectedMonth && isIncome) {
+        curInc += tx.amountPaise || 0;
+      } else if (p.year === prevYear && p.month === prevMonth) {
+        if (isIncome) pInc += tx.amountPaise || 0;
+        else if (tx.kind === 'EXPENSE') pExp += tx.amountPaise || 0;
+      }
+    }
+    return {
+      monthIncomePaise: curInc > 0 ? curInc : ledgerState.incomePaise || 0,
+      prevIncomePaise: pInc,
+      prevExpensePaise: pExp,
+    };
+  }, [ledgerState.transactions, ledgerState.incomePaise, selectedYear, selectedMonth]);
 
   const spendRatio =
     summary.nonSavingsBudgetPaise > 0
@@ -123,27 +147,86 @@ export default function DashboardScreen({
       {/* Greeting & Month Switcher */}
       <View style={styles.headerRow}>
         <View>
-          <Text style={[type.caption, { color: colors.textMuted }]}>{getGreeting()}</Text>
-          <View style={styles.monthSwitcher}>
-            <Pressable onPress={onPrevMonth} style={styles.iconBtn} hitSlop={6}>
-              <ChevronLeft size={18} color={colors.text} />
-            </Pressable>
-            <Text style={[type.title, { color: colors.text }]}>
-              {MONTH_FULL[selectedMonth - 1]} {selectedYear}
-            </Text>
-            <Pressable onPress={onNextMonth} style={styles.iconBtn} hitSlop={6}>
-              <ChevronRight size={18} color={colors.text} />
-            </Pressable>
-          </View>
+          <Text style={[type.label, { color: colors.textMuted }]}>
+            {MONTH_FULL[selectedMonth - 1]} {selectedYear}
+          </Text>
+          <Text style={[type.display, { color: colors.text, fontSize: 28 }]}>
+            Hello, human.
+          </Text>
         </View>
 
-        <Pressable onPress={onTogglePrivacy} style={styles.privacyBtn} hitSlop={8}>
-          {isPrivacy ? (
-            <EyeOff size={18} color={colors.primary} />
-          ) : (
-            <Eye size={18} color={colors.textMuted} />
-          )}
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable onPress={onTogglePrivacy} style={styles.privacyBtn} hitSlop={8}>
+            {isPrivacy ? (
+              <EyeOff size={18} color={colors.primary} />
+            ) : (
+              <Eye size={18} color={colors.textMuted} />
+            )}
+          </Pressable>
+          {ledgerState.playfulMode ? <BuddyAvatar mood="happy" size={40} /> : null}
+        </View>
+      </View>
+
+      {/* Optional Buddy Mood Card */}
+      {ledgerState.playfulMode && (
+        <BuddyMoodCard
+          incomePaise={monthIncomePaise}
+          expensePaise={summary.totalSpentPaise}
+          dailySafePaise={summary.safeDailyPaise}
+          onPress={onOpenBudgets}
+        />
+      )}
+
+      {/* Month Switcher Pill */}
+      <View style={styles.monthPillRow}>
+        <View style={styles.monthPill}>
+          <Pressable onPress={onPrevMonth} style={styles.iconBtn} hitSlop={6}>
+            <ChevronLeft size={16} color={colors.text} />
+          </Pressable>
+          <Text style={[type.body, { color: colors.text, fontFamily: font.semibold }]}>
+            {MONTH_FULL[selectedMonth - 1]} {selectedYear}
+          </Text>
+          <Pressable onPress={onNextMonth} style={styles.iconBtn} hitSlop={6}>
+            <ChevronRight size={16} color={colors.text} />
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Side-by-Side Income vs Expense Summary */}
+      <View style={styles.summaryPair}>
+        <Card style={styles.summaryHalf}>
+          <Text style={[type.label, { color: colors.textMuted }]}>INCOME</Text>
+          <MoneyText
+            paise={monthIncomePaise}
+            masked={isPrivacy}
+            showPaise={false}
+            style={[type.title, { color: colors.income, marginTop: 4 }]}
+          />
+          <Text style={[type.caption, { color: colors.textMuted, marginTop: 4 }]}>
+            {prevIncomePaise > 0
+              ? `${monthIncomePaise >= prevIncomePaise ? '↑' : '↓'} ${Math.abs(
+                  Math.round(((monthIncomePaise - prevIncomePaise) / prevIncomePaise) * 100),
+                )}% vs last mo`
+              : 'Monthly baseline'}
+          </Text>
+        </Card>
+
+        <Card style={styles.summaryHalf}>
+          <Text style={[type.label, { color: colors.textMuted }]}>EXPENSE</Text>
+          <MoneyText
+            paise={summary.totalSpentPaise}
+            masked={isPrivacy}
+            showPaise={false}
+            style={[type.title, { color: colors.expense, marginTop: 4 }]}
+          />
+          <Text style={[type.caption, { color: colors.textMuted, marginTop: 4 }]}>
+            {prevExpensePaise > 0
+              ? `${summary.totalSpentPaise >= prevExpensePaise ? '↑' : '↓'} ${Math.abs(
+                  Math.round(((summary.totalSpentPaise - prevExpensePaise) / prevExpensePaise) * 100),
+                )}% vs last mo`
+              : `${summary.daysRemaining} days left`}
+          </Text>
+        </Card>
       </View>
 
       {/* Hero Card: Safe to Spend Today Ring + Net Worth */}
@@ -212,23 +295,6 @@ export default function DashboardScreen({
           <ChevronRight size={18} color={colors.primary} />
         </Pressable>
       </Card>
-
-      {/* Optional Money Meow Savings Companion */}
-      {ledgerState.playfulMode && (
-        <View style={styles.companionCard}>
-          <Text style={styles.companionIcon}>🐾</Text>
-          <View style={styles.flex1}>
-            <Text style={styles.companionTitle}>Money Meow · Savings Pace</Text>
-            <Text style={styles.companionText}>
-              {summary.remainingSpendBudgetPaise >= 0
-                ? `Steady pace! ${summary.daysRemaining} days left in ${MONTH_FULL[selectedMonth - 1]}.`
-                : savingsBucket.spentPaise > 0
-                ? 'Savings protected — keep trimming wants this week.'
-                : 'Pause non-essential spends to get back on track.'}
-            </Text>
-          </View>
-        </View>
-      )}
 
       {/* Pending Inbox Alert */}
       {pendingCount > 0 && (
@@ -339,15 +405,11 @@ export default function DashboardScreen({
                   styles.txRow,
                   idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
                 ]}>
-                <View style={[styles.txAvatar, { backgroundColor: badgeBg }]}>
-                  {isTransfer ? (
-                    <ArrowLeftRight size={16} color={badgeFg} />
-                  ) : isIncome ? (
-                    <ArrowDownLeft size={16} color={badgeFg} />
-                  ) : (
-                    <ArrowUpRight size={16} color={badgeFg} />
-                  )}
-                </View>
+                <CategoryIcon
+                  category={categoryMap[tx.categoryId]}
+                  kind={isIncome ? 'INCOME' : tx.kind}
+                  size={36}
+                />
                 <View style={styles.flex1}>
                   <Text style={[type.body, { color: colors.text, fontFamily: font.semibold }]}>
                     {tx.merchant || 'Entry'}
@@ -381,6 +443,21 @@ const createStyles = (colors, radius, space, font) =>
       justifyContent: 'space-between',
       alignItems: 'center',
     },
+    headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    monthPillRow: { flexDirection: 'row', alignItems: 'center' },
+    monthPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.surface,
+      borderRadius: radius.pill,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    summaryPair: { flexDirection: 'row', gap: space.md },
+    summaryHalf: { flex: 1, padding: space.md },
     monthSwitcher: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
     iconBtn: {
       width: 30,
