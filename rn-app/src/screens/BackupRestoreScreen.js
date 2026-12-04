@@ -7,27 +7,33 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useColorScheme,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { errorCodes, isErrorWithCode, pick, types } from '@react-native-documents/picker';
+import { FileUp, Share2 } from 'lucide-react-native';
+import { ModalHeader } from '../components';
 import {
   exportLedgerBackupJson,
   restoreLedgerBackupJson,
 } from '../storage/ledgerStorage';
-import { DarkColors, LightColors, Spacing } from '../theme/colors';
+import Card from '../ui/Card';
+import { useTheme } from '../ui/theme';
+import { triggerLightHaptic } from '../utils/haptics';
 
 export default function BackupRestoreScreen({
   visible,
   onClose,
   onRestored,
 }) {
-  const scheme = useColorScheme();
-  const colors = scheme === 'dark' ? DarkColors : LightColors;
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, radius, space, type, font } = useTheme();
+  const styles = useMemo(
+    () => createStyles(colors, radius, space, font),
+    [colors, radius, space, font],
+  );
 
-  const [backupPreview, setBackupPreview] = useState('');
   const [restoreInput, setRestoreInput] = useState('');
+  const [pickedName, setPickedName] = useState(null);
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
 
@@ -35,14 +41,34 @@ export default function BackupRestoreScreen({
     setError(null);
     try {
       const json = await exportLedgerBackupJson();
-      setBackupPreview(json);
       await Share.share({
         title: 'TapLedger Backup JSON',
         message: json,
       });
+      triggerLightHaptic();
       setStatus('Backup exported.');
     } catch (err) {
       setError(err.message || 'Export failed');
+    }
+  };
+
+  const handlePickJson = async () => {
+    setError(null);
+    setStatus(null);
+    try {
+      const [file] = await pick({
+        type: [types.json, types.plainText, types.allFiles],
+      });
+      if (!file?.uri) return;
+      const response = await fetch(file.uri);
+      const text = await response.text();
+      setRestoreInput(text);
+      setPickedName(file.name || 'backup.json');
+    } catch (err) {
+      if (isErrorWithCode(err) && err.code === errorCodes.OPERATION_CANCELED) {
+        return;
+      }
+      setError(err.message || 'Could not read backup file');
     }
   };
 
@@ -51,8 +77,10 @@ export default function BackupRestoreScreen({
     setStatus(null);
     try {
       const nextState = await restoreLedgerBackupJson(restoreInput);
+      triggerLightHaptic();
       onRestored(nextState);
       setRestoreInput('');
+      setPickedName(null);
       setStatus('Backup restored successfully.');
     } catch (err) {
       setError(err.message || 'Invalid backup JSON');
@@ -62,38 +90,33 @@ export default function BackupRestoreScreen({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.topBar}>
-          <Pressable onPress={onClose}>
-            <Text style={styles.backText}>← Back</Text>
-          </Pressable>
-          <Text style={styles.title}>Backup & Restore</Text>
-          <View style={{ width: 56 }} />
-        </View>
+        <ModalHeader title="Backup & Restore" onBack={onClose} />
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Export Ledger Backup</Text>
-            <Text style={styles.cardSub}>
-              Exports all accounts, categories, transactions, rules, loans, and closed periods as JSON.
+          <Card>
+            <Text style={[type.heading, { color: colors.text }]}>Export Ledger Backup</Text>
+            <Text style={[type.caption, { color: colors.textMuted, marginTop: 4, marginBottom: space.md }]}>
+              Save a full offline JSON copy of your accounts, categories, transactions, and rules.
             </Text>
             <Pressable style={styles.primaryBtn} onPress={handleGenerateAndShare}>
-              <Text style={styles.primaryBtnText}>Export & Share JSON Backup</Text>
+              <Share2 size={16} color={colors.onPrimary} />
+              <Text style={styles.primaryBtnText}>Export & Share Backup</Text>
             </Pressable>
-            {backupPreview ? (
-              <TextInput
-                style={styles.jsonBox}
-                multiline
-                editable={false}
-                value={backupPreview}
-              />
-            ) : null}
-          </View>
+          </Card>
 
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Restore From JSON</Text>
-            <Text style={styles.cardSub}>
-              Paste a previously exported TapLedger JSON backup below to restore.
+          <Card>
+            <Text style={[type.heading, { color: colors.text }]}>Restore From Backup</Text>
+            <Text style={[type.caption, { color: colors.textMuted, marginTop: 4, marginBottom: space.md }]}>
+              Choose a TapLedger .json backup file or paste backup text below.
             </Text>
+
+            <Pressable style={styles.pickBtn} onPress={handlePickJson}>
+              <FileUp size={16} color={colors.primary} />
+              <Text style={styles.pickBtnText}>
+                {pickedName ? `Selected: ${pickedName}` : 'Choose .JSON File'}
+              </Text>
+            </Pressable>
+
             <TextInput
               style={styles.jsonBox}
               multiline
@@ -102,26 +125,28 @@ export default function BackupRestoreScreen({
                 setRestoreInput(t);
                 setError(null);
               }}
-              placeholder='{"schemaVersion": 1, "data": ...}'
+              placeholder="Or paste backup JSON here..."
               placeholderTextColor={colors.textMuted}
               textAlignVertical="top"
             />
+
             <Pressable
-              style={[
-                styles.outlinedBtn,
-                !restoreInput.trim() && styles.disabledBtn,
-              ]}
+              style={[styles.outlinedBtn, !restoreInput.trim() && styles.disabledBtn]}
               disabled={!restoreInput.trim()}
               onPress={handleRestore}>
               <Text style={styles.outlinedBtnText}>Restore Backup</Text>
             </Pressable>
-          </View>
+          </Card>
 
           {status ? (
-            <Text style={[styles.msgText, { color: colors.income }]}>{status}</Text>
+            <Text style={[type.caption, { color: colors.income, fontFamily: font.bold, textAlign: 'center' }]}>
+              {status}
+            </Text>
           ) : null}
           {error ? (
-            <Text style={[styles.msgText, { color: colors.expense }]}>{error}</Text>
+            <Text style={[type.caption, { color: colors.expense, fontFamily: font.bold, textAlign: 'center' }]}>
+              {error}
+            </Text>
           ) : null}
         </ScrollView>
       </SafeAreaView>
@@ -129,59 +154,49 @@ export default function BackupRestoreScreen({
   );
 }
 
-const createStyles = colors =>
+const createStyles = (colors, radius, space, font) =>
   StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: colors.background },
-    topBar: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.sm,
-      backgroundColor: colors.surface,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.outline,
-    },
-    backText: { color: colors.primary, fontSize: 15, fontWeight: '600', width: 56 },
-    title: { color: colors.text, fontSize: 17, fontWeight: '800' },
-    content: { padding: Spacing.md, gap: Spacing.md, paddingBottom: 36 },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: 16,
-      padding: Spacing.md,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      gap: Spacing.sm,
-    },
-    cardTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
-    cardSub: { color: colors.textMuted, fontSize: 13 },
+    safeArea: { flex: 1, backgroundColor: colors.bg },
+    content: { padding: space.lg, gap: space.lg, paddingBottom: 40 },
     jsonBox: {
-      minHeight: 110,
-      maxHeight: 180,
-      backgroundColor: colors.surfaceContainerLow,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      borderRadius: 10,
-      padding: 10,
+      minHeight: 100,
+      maxHeight: 160,
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: radius.md,
+      padding: 12,
       color: colors.text,
       fontSize: 12,
       fontFamily: 'monospace',
+      marginBottom: space.md,
     },
     primaryBtn: {
-      backgroundColor: colors.primary,
-      borderRadius: 12,
-      paddingVertical: 13,
+      flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.primary,
+      borderRadius: radius.md,
+      paddingVertical: 13,
     },
-    primaryBtnText: { color: colors.onPrimary, fontSize: 14, fontWeight: '700' },
+    primaryBtnText: { color: colors.onPrimary, fontSize: 14, fontFamily: font.bold },
+    pickBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.primarySoft,
+      borderRadius: radius.md,
+      paddingVertical: 12,
+      marginBottom: space.md,
+    },
+    pickBtnText: { color: colors.primary, fontSize: 14, fontFamily: font.bold },
     outlinedBtn: {
       borderWidth: 1,
       borderColor: colors.primary,
-      borderRadius: 12,
+      borderRadius: radius.md,
       paddingVertical: 12,
       alignItems: 'center',
     },
-    outlinedBtnText: { color: colors.primary, fontSize: 14, fontWeight: '700' },
+    outlinedBtnText: { color: colors.primary, fontSize: 14, fontFamily: font.bold },
     disabledBtn: { opacity: 0.5 },
-    msgText: { fontSize: 13, fontWeight: '700', textAlign: 'center' },
   });

@@ -7,6 +7,40 @@ import {
   View,
 } from 'react-native';
 import { Radius, Spacing } from '../theme/colors';
+import { EmptyIllustration } from '../ui/Illustrations';
+import { useTheme } from '../ui/theme';
+import { ArrowLeft } from 'lucide-react-native';
+
+export function ModalHeader({ title, onBack, rightLabel, onRightPress }) {
+  const { colors, space, font } = useTheme();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: space.lg,
+        paddingVertical: space.md,
+        backgroundColor: colors.surface,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: colors.border,
+      }}>
+      <Pressable onPress={onBack} style={{ width: 44, height: 40, justifyContent: 'center' }} hitSlop={8}>
+        <ArrowLeft size={22} color={colors.text} />
+      </Pressable>
+      <Text style={{ color: colors.text, fontSize: 16, fontFamily: font.bold }}>{title}</Text>
+      <View style={{ minWidth: 44, alignItems: 'flex-end' }}>
+        {rightLabel && onRightPress ? (
+          <Pressable onPress={onRightPress} hitSlop={8}>
+            <Text style={{ color: colors.primary, fontSize: 14, fontFamily: font.bold }}>
+              {rightLabel}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
 
 /**
  * Color-blind-safe semantic pill pairing directional glyph + label + color.
@@ -53,12 +87,10 @@ export function SectionHeader({ title, actionLabel, onAction, colors }) {
   );
 }
 
-export function EmptyState({ icon = '○', title, subtitle, actionLabel, onAction, colors }) {
+export function EmptyState({ icon, title, subtitle, actionLabel, onAction, colors }) {
   return (
     <View style={styles.emptyWrap}>
-      <View style={[styles.emptyIconCircle, { backgroundColor: colors.surfaceContainer }]}>
-        <Text style={[styles.emptyIconText, { color: colors.primary }]}>{icon}</Text>
-      </View>
+      <EmptyIllustration size={84} />
       <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
       {subtitle ? (
         <Text style={[styles.emptySub, { color: colors.textMuted }]}>{subtitle}</Text>

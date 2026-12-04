@@ -13,6 +13,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ArrowLeft } from 'lucide-react-native';
+import { PrivacyIllustration, WelcomeIllustration } from '../ui/Illustrations';
 import ProgressRing from '../ui/ProgressRing';
 import {
   BudgetBucket,
@@ -287,8 +289,8 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.topBar}>
         {step > 0 ? (
-          <Pressable onPress={handleBack} style={styles.backButton}>
-            <Text style={styles.backText}>← Back</Text>
+          <Pressable onPress={handleBack} style={styles.backButton} hitSlop={8}>
+            <ArrowLeft size={22} color={colors.text} />
           </Pressable>
         ) : (
           <View style={styles.backButton} />
@@ -315,6 +317,9 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
           {step === 0 && (
             <View style={styles.welcomeWrap}>
               <View style={styles.welcomeHero}>
+                <View style={styles.illustrationCenter}>
+                  <WelcomeIllustration size={116} />
+                </View>
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>100% OFFLINE · PRIVATE</Text>
                 </View>
@@ -591,6 +596,9 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
 
           {step === 4 && (
             <View style={styles.stepWrap}>
+              <View style={styles.illustrationCenter}>
+                <PrivacyIllustration size={100} />
+              </View>
               <Text style={styles.stepHeading}>Offline Privacy & Platform</Text>
               <Text style={styles.stepSub}>
                 Your financial ledger never leaves this device. No cloud sync, no telemetry.
@@ -687,8 +695,9 @@ const createStyles = colors =>
     progressTrack: { height: 4, backgroundColor: colors.surfaceContainerHigh, width: '100%' },
     progressFill: { height: 4, backgroundColor: colors.primary },
     scrollContent: { padding: Spacing.md, paddingBottom: Spacing.xl },
-    welcomeWrap: { gap: Spacing.lg, paddingTop: Spacing.lg },
+    welcomeWrap: { gap: Spacing.lg, paddingTop: Spacing.sm },
     welcomeHero: { gap: Spacing.sm },
+    illustrationCenter: { alignItems: 'center', marginBottom: 4 },
     badge: {
       alignSelf: 'flex-start',
       backgroundColor: colors.primaryContainer,

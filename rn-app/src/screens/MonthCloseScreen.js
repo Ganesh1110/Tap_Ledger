@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ConfirmModal } from '../components';
+import { ConfirmModal, ModalHeader } from '../components';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
 import { computeBudgetAutopilot } from '../utils/budgetAutopilot';
 import { computeMonthlySummary } from '../utils/budgetCalculator';
@@ -91,13 +91,7 @@ export default function MonthCloseScreen({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.topBar}>
-          <Pressable onPress={onClose}>
-            <Text style={styles.backText}>← Back</Text>
-          </Pressable>
-          <Text style={styles.topTitle}>Month Close</Text>
-          <View style={{ width: 56 }} />
-        </View>
+        <ModalHeader title="Month Close" onBack={onClose} />
         <ScrollView
           style={styles.container}
           contentContainerStyle={styles.content}

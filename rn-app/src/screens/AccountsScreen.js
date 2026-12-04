@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ModalHeader } from '../components';
 import { AccountType } from '../data/referenceCategories';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
 import { computeAccountBalances, computeNetWorth } from '../utils/budgetCalculator';
@@ -71,15 +72,12 @@ export default function AccountsScreen({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.modalSafe}>
-        <View style={styles.modalTopBar}>
-          <Pressable onPress={onClose}>
-            <Text style={styles.backText}>← Back</Text>
-          </Pressable>
-          <Text style={styles.modalTitle}>Accounts & Cards</Text>
-          <Pressable onPress={() => setShowAdd(true)}>
-            <Text style={styles.saveText}>+ Add</Text>
-          </Pressable>
-        </View>
+        <ModalHeader
+          title="Accounts & Cards"
+          onBack={onClose}
+          rightLabel="+ Add"
+          onRightPress={() => setShowAdd(true)}
+        />
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
 
       <View style={styles.summaryCard}>

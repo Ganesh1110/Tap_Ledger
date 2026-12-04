@@ -17,8 +17,9 @@ import { EmptyState } from '../components';
 import { DEFAULT_CATEGORIES } from '../data/referenceCategories';
 import Card from '../ui/Card';
 import MoneyText from '../ui/MoneyText';
+import SpendBarChart from '../ui/SpendBarChart';
 import { TAB_BAR_SPACE, useTheme } from '../ui/theme';
-import { formatIstDate } from '../utils/istDate';
+import { formatIstDate, getIstDateParts } from '../utils/istDate';
 
 export default function TransactionsScreen({
   transactions = [],
@@ -65,6 +66,25 @@ export default function TransactionsScreen({
     });
   }, [transactions, filterKind, query, categoryMap, accountMap]);
 
+  const last7DaysBars = useMemo(() => {
+    const now = Date.now();
+    const days = [];
+    for (let offset = 6; offset >= 0; offset--) {
+      const targetMs = now - offset * 24 * 60 * 60 * 1000;
+      const target = getIstDateParts(targetMs);
+      let spend = 0;
+      for (const tx of transactions) {
+        if (tx.status === 'IGNORED' || tx.kind !== 'EXPENSE') continue;
+        const p = getIstDateParts(tx.occurredAt || tx.createdAt);
+        if (p.year === target.year && p.month === target.month && p.day === target.day) {
+          spend += tx.amountPaise || 0;
+        }
+      }
+      days.push({ label: `${target.day}`, primaryPaise: spend });
+    }
+    return days;
+  }, [transactions]);
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -91,6 +111,15 @@ export default function TransactionsScreen({
         placeholder="Search merchant, category, account..."
         placeholderTextColor={colors.textMuted}
       />
+
+      {transactions.length > 0 && (
+        <Card>
+          <Text style={[type.label, { color: colors.textMuted, marginBottom: space.sm }]}>
+            Last 7 Days Spend
+          </Text>
+          <SpendBarChart items={last7DaysBars} height={62} primaryColor={colors.primary} />
+        </Card>
+      )}
 
       <View style={styles.filterRow}>
         {[

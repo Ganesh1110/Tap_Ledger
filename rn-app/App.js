@@ -53,6 +53,7 @@ import {
 } from './src/storage/ledgerStorage';
 import { DarkColors, LightColors, Radius } from './src/theme/colors';
 import FloatingTabBar from './src/ui/FloatingTabBar';
+import { triggerLightHaptic } from './src/utils/haptics';
 import { getIstTodayParts } from './src/utils/istDate';
 
 const TABS = [
@@ -162,6 +163,7 @@ export default function App() {
     const nextState = await addTransactionToLedger(tx);
     if (nextState) {
       setLedgerState(nextState);
+      triggerLightHaptic();
       showToast(tx.kind === 'TRANSFER' ? 'Transfer recorded' : 'Entry saved');
     }
   };
@@ -191,6 +193,7 @@ export default function App() {
     const nextState = await closeMonthInLedger(payload);
     if (nextState) {
       setLedgerState(nextState);
+      triggerLightHaptic();
       showToast('Period closed');
     }
   };

@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { EmptyState, ModalHeader } from '../components';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
 
 export default function MerchantRulesScreen({
@@ -60,24 +61,22 @@ export default function MerchantRulesScreen({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.topBar}>
-          <Pressable onPress={onClose}>
-            <Text style={styles.backText}>← Back</Text>
-          </Pressable>
-          <Text style={styles.title}>Merchant Rules</Text>
-          <Pressable onPress={() => setShowAdd(true)}>
-            <Text style={styles.addText}>+ Add</Text>
-          </Pressable>
-        </View>
+        <ModalHeader
+          title="Merchant Rules"
+          onBack={onClose}
+          rightLabel="+ Add"
+          onRightPress={() => setShowAdd(true)}
+        />
 
         <ScrollView contentContainerStyle={styles.content}>
           {rules.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>No rules yet</Text>
-              <Text style={styles.emptySub}>
-                Rules auto-categorize imported bank statements and are learned when you triage Pending Inbox items.
-              </Text>
-            </View>
+            <EmptyState
+              title="No rules yet"
+              subtitle="Rules auto-categorize imported bank statements and are learned when you review Pending Inbox items."
+              actionLabel="Add Rule"
+              onAction={() => setShowAdd(true)}
+              colors={colors}
+            />
           ) : (
             rules.map(rule => {
               const cat = categoryMap[rule.categoryId];

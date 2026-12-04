@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { EmptyState, ModalHeader } from '../components';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
 import { formatPaiseToRupees, parseRupeesToPaise } from '../utils/moneyFormatter';
 
@@ -84,15 +85,12 @@ export default function LoansAndFdsScreen({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.topBar}>
-          <Pressable onPress={onClose}>
-            <Text style={styles.backText}>← Back</Text>
-          </Pressable>
-          <Text style={styles.title}>Loans & Fixed Deposits</Text>
-          <Pressable onPress={() => setShowAdd(true)}>
-            <Text style={styles.addText}>+ Add</Text>
-          </Pressable>
-        </View>
+        <ModalHeader
+          title="Loans & Fixed Deposits"
+          onBack={onClose}
+          rightLabel="+ Add"
+          onRightPress={() => setShowAdd(true)}
+        />
 
         <View style={styles.tabRow}>
           {[
@@ -113,7 +111,13 @@ export default function LoansAndFdsScreen({
         <ScrollView contentContainerStyle={styles.content}>
           {tab === 'LOANS' ? (
             loans.length === 0 ? (
-              <Text style={styles.emptyText}>No loans tracked yet. Tap "+ Add" to add a loan.</Text>
+              <EmptyState
+                title="No loans tracked yet"
+                subtitle="Add a loan to calculate monthly EMIs and track total debt."
+                actionLabel="Add Loan"
+                onAction={() => setShowAdd(true)}
+                colors={colors}
+              />
             ) : (
               loans.map(loan => (
                 <View key={loan.id} style={styles.card}>

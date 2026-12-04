@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ModalHeader } from '../components';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
 import { computeAccountBalances } from '../utils/budgetCalculator';
 import { formatPaiseToRupees } from '../utils/moneyFormatter';
@@ -88,13 +89,7 @@ export default function DiagnosticsScreen({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.topBar}>
-          <Pressable onPress={onClose}>
-            <Text style={styles.backText}>← Back</Text>
-          </Pressable>
-          <Text style={styles.title}>Data Integrity & Diagnostics</Text>
-          <View style={{ width: 56 }} />
-        </View>
+        <ModalHeader title="Ledger Health" onBack={onClose} />
 
         <ScrollView contentContainerStyle={styles.content}>
           {checks.map(c => (

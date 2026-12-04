@@ -14,9 +14,11 @@ import { EmptyState } from '../components';
 import Card from '../ui/Card';
 import MoneyText from '../ui/MoneyText';
 import ProgressRing from '../ui/ProgressRing';
+import SpendBarChart from '../ui/SpendBarChart';
 import { TAB_BAR_SPACE, useTheme } from '../ui/theme';
 import { computeMonthlySummary } from '../utils/budgetCalculator';
 import { computeCashFlowForecast } from '../utils/cashFlowForecast';
+import { getIstDateParts } from '../utils/istDate';
 import { parseRupeesToPaise } from '../utils/moneyFormatter';
 
 export default function InsightsScreen({
@@ -74,6 +76,35 @@ export default function InsightsScreen({
     forecast.currentLiquidBalancePaise > 0
       ? Math.max(0, forecast.projectedEndOfMonthBalancePaise) / forecast.currentLiquidBalancePaise
       : 0;
+
+  const sixMonthBars = useMemo(() => {
+    const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const result = [];
+    for (let offset = 5; offset >= 0; offset--) {
+      let y = selectedYear;
+      let m = selectedMonth - offset;
+      while (m <= 0) {
+        y -= 1;
+        m += 12;
+      }
+      let inc = 0;
+      let exp = 0;
+      for (const tx of ledgerState.transactions || []) {
+        if (tx.status === 'IGNORED') continue;
+        const p = getIstDateParts(tx.occurredAt || tx.createdAt);
+        if (p.year === y && p.month === m) {
+          if (tx.kind === 'INCOME') inc += tx.amountPaise || 0;
+          if (tx.kind === 'EXPENSE') exp += tx.amountPaise || 0;
+        }
+      }
+      result.push({
+        label: shortMonths[m - 1],
+        primaryPaise: inc || (offset === 0 ? ledgerState.incomePaise : 0),
+        secondaryPaise: exp,
+      });
+    }
+    return result;
+  }, [ledgerState.transactions, ledgerState.incomePaise, selectedYear, selectedMonth]);
 
   const handleSaveCommitment = async () => {
     if (!subName.trim()) {
@@ -198,6 +229,21 @@ export default function InsightsScreen({
           colors={colors}
           type={type}
           font={font}
+        />
+      </Card>
+
+      {/* 6-Month Income vs Spend Chart */}
+      <Card>
+        <Text style={[type.heading, { color: colors.text, marginBottom: space.xs }]}>
+          6-Month Income vs. Spend
+        </Text>
+        <Text style={[type.caption, { color: colors.textMuted, marginBottom: space.md }]}>
+          Green: Income · Rose: Expenses
+        </Text>
+        <SpendBarChart
+          items={sixMonthBars}
+          primaryColor={colors.income}
+          secondaryColor={colors.expense}
         />
       </Card>
 

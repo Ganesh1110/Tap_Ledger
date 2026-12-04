@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { EmptyState, ModalHeader } from '../components';
 import { AdvancePolicy, BudgetBucket } from '../data/referenceCategories';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
 
@@ -103,15 +104,12 @@ export default function CategoryManagementScreen({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.topBar}>
-          <Pressable onPress={onClose}>
-            <Text style={styles.backText}>← Back</Text>
-          </Pressable>
-          <Text style={styles.title}>Categories</Text>
-          <Pressable onPress={openAddModal}>
-            <Text style={styles.addText}>+ Add</Text>
-          </Pressable>
-        </View>
+        <ModalHeader
+          title="Categories"
+          onBack={onClose}
+          rightLabel="+ Add"
+          onRightPress={openAddModal}
+        />
 
         <View style={styles.tabRow}>
           <Pressable

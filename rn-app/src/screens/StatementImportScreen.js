@@ -6,12 +6,17 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useColorScheme,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { DarkColors, LightColors, Spacing } from '../theme/colors';
-import { formatPaiseToRupees, parseRupeesToPaise } from '../utils/moneyFormatter';
+import { errorCodes, isErrorWithCode, pick, types } from '@react-native-documents/picker';
+import { FileUp } from 'lucide-react-native';
+import { ModalHeader } from '../components';
+import Card from '../ui/Card';
+import MoneyText from '../ui/MoneyText';
+import { useTheme } from '../ui/theme';
+import { triggerLightHaptic } from '../utils/haptics';
+import { parseRupeesToPaise } from '../utils/moneyFormatter';
 
 const SAMPLE_CSV = `Date,Description,Amount,Type
 2026-12-01,Swiggy Order,450.00,DEBIT
@@ -29,7 +34,6 @@ function parseStatementCsv(csvText, accountId) {
   for (let i = 0; i < lines.length; i++) {
     const cols = lines[i].split(',').map(c => c.trim());
     if (cols.length < 3) continue;
-    // Skip header row
     if (i === 0 && cols[0].toLowerCase().includes('date')) continue;
 
     const [dateStr, desc, amtStr, typeStr = 'DEBIT'] = cols;
@@ -63,13 +67,17 @@ export default function StatementImportScreen({
   onClose,
   onImportTransactions,
 }) {
-  const scheme = useColorScheme();
-  const colors = scheme === 'dark' ? DarkColors : LightColors;
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, radius, space, type, font } = useTheme();
+  const styles = useMemo(
+    () => createStyles(colors, radius, space, font),
+    [colors, radius, space, font],
+  );
 
   const [csvText, setCsvText] = useState('');
+  const [pickedFileName, setPickedFileName] = useState(null);
   const [selectedAccountId, setSelectedAccountId] = useState(accounts[0]?.id || null);
   const [statusMessage, setStatusMessage] = useState(null);
+  const [errorMsg, setErrorMsg] = useState(null);
 
   const effectiveAccountId = selectedAccountId || accounts[0]?.id || null;
   const previewRows = useMemo(
@@ -77,95 +85,137 @@ export default function StatementImportScreen({
     [csvText, effectiveAccountId],
   );
 
+  const handlePickCsv = async () => {
+    setErrorMsg(null);
+    setStatusMessage(null);
+    try {
+      const [file] = await pick({
+        type: [types.plainText, types.csv, types.allFiles],
+      });
+      if (!file?.uri) return;
+      const response = await fetch(file.uri);
+      const text = await response.text();
+      setCsvText(text);
+      setPickedFileName(file.name || 'statement.csv');
+    } catch (err) {
+      if (isErrorWithCode(err) && err.code === errorCodes.OPERATION_CANCELED) {
+        return;
+      }
+      setErrorMsg(err.message || 'Could not read CSV file');
+    }
+  };
+
   const handleImport = async () => {
     if (previewRows.length === 0) return;
     await onImportTransactions(previewRows);
+    triggerLightHaptic();
     setStatusMessage(
-      `Imported ${previewRows.length} transaction(s). Unmatched expenses are in Pending Inbox.`,
+      `Imported ${previewRows.length} entry(s). Unmatched expenses are in Pending Inbox.`,
     );
     setCsvText('');
+    setPickedFileName(null);
   };
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.topBar}>
-          <Pressable onPress={onClose}>
-            <Text style={styles.backText}>← Back</Text>
-          </Pressable>
-          <Text style={styles.title}>Statement Importer</Text>
-          <Pressable onPress={() => setCsvText(SAMPLE_CSV)}>
-            <Text style={styles.sampleText}>Sample</Text>
-          </Pressable>
-        </View>
+        <ModalHeader
+          title="Import Statement"
+          onBack={onClose}
+          rightLabel="Sample"
+          onRightPress={() => {
+            setCsvText(SAMPLE_CSV);
+            setPickedFileName('sample_statement.csv');
+          }}
+        />
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text style={styles.label}>Target Account</Text>
-          <View style={styles.chipWrap}>
-            {accounts.map(acc => {
-              const active = effectiveAccountId === acc.id;
-              return (
-                <Pressable
-                  key={acc.id}
-                  style={[styles.chip, active && styles.chipActive]}
-                  onPress={() => setSelectedAccountId(acc.id)}>
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                    {acc.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <Card>
+            <Text style={[type.label, { color: colors.textMuted, marginBottom: space.sm }]}>
+              Target Account
+            </Text>
+            <View style={styles.chipWrap}>
+              {accounts.map(acc => {
+                const active = effectiveAccountId === acc.id;
+                return (
+                  <Pressable
+                    key={acc.id}
+                    style={[styles.chip, active && styles.chipActive]}
+                    onPress={() => setSelectedAccountId(acc.id)}>
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                      {acc.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Card>
 
-          <Text style={styles.label}>Paste CSV (Date, Description, Amount, Type)</Text>
-          <TextInput
-            style={styles.csvInput}
-            multiline
-            value={csvText}
-            onChangeText={t => {
-              setCsvText(t);
-              setStatusMessage(null);
-            }}
-            placeholder="2026-12-01,Swiggy Order,450.00,DEBIT"
-            placeholderTextColor={colors.textMuted}
-            textAlignVertical="top"
-          />
+          <Card>
+            <Text style={[type.heading, { color: colors.text }]}>Choose CSV File</Text>
+            <Text style={[type.caption, { color: colors.textMuted, marginTop: 4, marginBottom: space.md }]}>
+              Select a bank CSV export (Date, Description, Amount, Type) or paste rows below.
+            </Text>
+            <Pressable style={styles.pickBtn} onPress={handlePickCsv}>
+              <FileUp size={18} color={colors.primary} />
+              <Text style={styles.pickBtnText}>
+                {pickedFileName ? `Selected: ${pickedFileName}` : 'Choose .CSV File'}
+              </Text>
+            </Pressable>
+
+            <TextInput
+              style={styles.csvInput}
+              multiline
+              value={csvText}
+              onChangeText={t => {
+                setCsvText(t);
+                setStatusMessage(null);
+              }}
+              placeholder="Or paste CSV rows here..."
+              placeholderTextColor={colors.textMuted}
+              textAlignVertical="top"
+            />
+          </Card>
 
           {previewRows.length > 0 && (
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>
+            <Card>
+              <Text style={[type.heading, { color: colors.text, marginBottom: space.sm }]}>
                 Preview ({previewRows.length} rows)
               </Text>
               {previewRows.slice(0, 6).map((row, idx) => (
                 <View key={idx} style={styles.rowBetween}>
-                  <Text style={styles.previewName}>{row.merchant}</Text>
-                  <Text
-                    style={[
-                      styles.previewAmt,
-                      {
-                        color:
-                          row.direction === 'IN' ? colors.income : colors.expense,
-                      },
-                    ]}>
-                    {row.direction === 'IN' ? '+' : '-'}
-                    {formatPaiseToRupees(row.amountPaise)}
+                  <Text style={[type.body, { color: colors.text, flex: 1, paddingRight: 8 }]}>
+                    {row.merchant}
                   </Text>
+                  <MoneyText
+                    paise={row.direction === 'IN' ? row.amountPaise : -row.amountPaise}
+                    showSign
+                    style={[
+                      type.body,
+                      {
+                        color: row.direction === 'IN' ? colors.income : colors.expense,
+                        fontFamily: font.bold,
+                      },
+                    ]}
+                  />
                 </View>
               ))}
-            </View>
+            </Card>
           )}
 
           {statusMessage ? (
-            <Text style={[styles.statusText, { color: colors.income }]}>
+            <Text style={[type.caption, { color: colors.income, fontFamily: font.bold }]}>
               {statusMessage}
+            </Text>
+          ) : null}
+          {errorMsg ? (
+            <Text style={[type.caption, { color: colors.expense, fontFamily: font.bold }]}>
+              {errorMsg}
             </Text>
           ) : null}
 
           <Pressable
-            style={[
-              styles.primaryBtn,
-              previewRows.length === 0 && styles.disabledBtn,
-            ]}
+            style={[styles.primaryBtn, previewRows.length === 0 && styles.disabledBtn]}
             disabled={previewRows.length === 0}
             onPress={handleImport}>
             <Text style={styles.primaryBtnText}>
@@ -178,71 +228,52 @@ export default function StatementImportScreen({
   );
 }
 
-const createStyles = colors =>
+const createStyles = (colors, radius, space, font) =>
   StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: colors.background },
-    topBar: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.sm,
-      backgroundColor: colors.surface,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.outline,
-    },
-    backText: { color: colors.primary, fontSize: 15, fontWeight: '600' },
-    title: { color: colors.text, fontSize: 17, fontWeight: '800' },
-    sampleText: { color: colors.primary, fontSize: 14, fontWeight: '700' },
-    content: { padding: Spacing.md, gap: Spacing.sm, paddingBottom: 36 },
-    label: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
-    chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
+    safeArea: { flex: 1, backgroundColor: colors.bg },
+    content: { padding: space.lg, gap: space.lg, paddingBottom: 40 },
+    chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     chip: {
       paddingHorizontal: 12,
       paddingVertical: 7,
-      borderRadius: 999,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.outline,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surfaceAlt,
     },
-    chipActive: { backgroundColor: colors.primaryContainer, borderColor: colors.primary },
-    chipText: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
-    chipTextActive: { color: colors.onPrimaryContainer },
+    chipActive: { backgroundColor: colors.primarySoft },
+    chipText: { color: colors.textMuted, fontSize: 13, fontFamily: font.semibold },
+    chipTextActive: { color: colors.primary, fontFamily: font.bold },
+    pickBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.primarySoft,
+      borderRadius: radius.md,
+      paddingVertical: 13,
+      marginBottom: space.md,
+    },
+    pickBtnText: { color: colors.primary, fontSize: 14, fontFamily: font.bold },
     csvInput: {
-      minHeight: 140,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      borderRadius: 12,
+      minHeight: 110,
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: radius.md,
       padding: 12,
       color: colors.text,
-      fontSize: 13,
+      fontSize: 12.5,
       fontFamily: 'monospace',
     },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: 14,
-      padding: Spacing.md,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      gap: 6,
-    },
-    cardTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },
     rowBetween: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
+      paddingVertical: 5,
     },
-    previewName: { color: colors.text, fontSize: 13, flex: 1, paddingRight: 8 },
-    previewAmt: { fontSize: 13, fontWeight: '700' },
-    statusText: { fontSize: 13, fontWeight: '700' },
     primaryBtn: {
       backgroundColor: colors.primary,
-      borderRadius: 12,
+      borderRadius: radius.md,
       paddingVertical: 14,
       alignItems: 'center',
-      marginTop: 4,
     },
     disabledBtn: { opacity: 0.5 },
-    primaryBtnText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
+    primaryBtnText: { color: colors.onPrimary, fontSize: 15, fontFamily: font.bold },
   });
