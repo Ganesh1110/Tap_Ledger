@@ -35,6 +35,11 @@ export default function DashboardScreen({
   onOpenPendingInbox,
   onOpenStatementImport,
   onOpenMerchantRules,
+  onOpenLoansAndFds,
+  onOpenBackupRestore,
+  onOpenMpinSettings,
+  onOpenDiagnostics,
+  onOpenAiAssistant,
   onResetOnboarding,
 }) {
   const scheme = useColorScheme();
@@ -240,6 +245,11 @@ export default function DashboardScreen({
             <Text style={styles.sheetTitle}>TapLedger Tools</Text>
             {[
               {
+                label: 'AI Financial Assistant',
+                sub: 'Ask offline questions about net worth, forecast & spend',
+                action: onOpenAiAssistant,
+              },
+              {
                 label: `Pending Inbox${pendingCount > 0 ? ` (${pendingCount})` : ''}`,
                 sub: 'Triage unclassified transactions into Needs / Wants / Savings',
                 action: onOpenPendingInbox,
@@ -258,6 +268,26 @@ export default function DashboardScreen({
                 label: 'Smart Merchant Rules',
                 sub: 'Auto-categorize transactions by keyword',
                 action: onOpenMerchantRules,
+              },
+              {
+                label: 'Loans & Fixed Deposits',
+                sub: 'Track EMIs and FD maturity projections',
+                action: onOpenLoansAndFds,
+              },
+              {
+                label: 'Backup & Restore (JSON)',
+                sub: 'Export or restore full ledger backup',
+                action: onOpenBackupRestore,
+              },
+              {
+                label: 'App Lock (MPIN)',
+                sub: 'Set or change 4-digit passcode lock',
+                action: onOpenMpinSettings,
+              },
+              {
+                label: 'Data Integrity & Diagnostics',
+                sub: 'Verify account attribution & ledger checks',
+                action: onOpenDiagnostics,
               },
               {
                 label: 'Reset & Replay Onboarding',

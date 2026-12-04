@@ -4,6 +4,7 @@ import { AdvancePolicy, DEFAULT_CATEGORIES } from '../data/referenceCategories';
 const KEYS = {
   ONBOARDING_DONE: '@tapledger/onboarding_done',
   LEDGER_STATE: '@tapledger/ledger_state',
+  MPIN: '@tapledger/mpin',
 };
 
 export async function isOnboardingComplete() {
@@ -64,6 +65,8 @@ export async function saveOnboardingSetup({
     transactions: [],
     merchantRules: [],
     commitments: [],
+    loans: [],
+    fixedDeposits: [],
     closedPeriods: [],
     onboardedAt: now,
   };
@@ -88,6 +91,8 @@ export async function loadLedgerState() {
     transactions: parsed.transactions || [],
     merchantRules: parsed.merchantRules || [],
     commitments: parsed.commitments || [],
+    loans: parsed.loans || [],
+    fixedDeposits: parsed.fixedDeposits || [],
     closedPeriods: parsed.closedPeriods || [],
     onboardedAt: parsed.onboardedAt || Date.now(),
   };
@@ -315,6 +320,83 @@ export async function updateCategoryInLedger(categoryId, patch) {
   });
 }
 
+export async function addLoanToLedger(loan) {
+  const current = await loadLedgerState();
+  if (!current) return null;
+  const newLoan = { id: Date.now(), ...loan, createdAt: Date.now() };
+  return saveLedgerState({
+    ...current,
+    loans: [newLoan, ...(current.loans || [])],
+  });
+}
+
+export async function addFixedDepositToLedger(fd) {
+  const current = await loadLedgerState();
+  if (!current) return null;
+  const newFd = { id: Date.now(), ...fd, createdAt: Date.now() };
+  return saveLedgerState({
+    ...current,
+    fixedDeposits: [newFd, ...(current.fixedDeposits || [])],
+  });
+}
+
+export async function getStoredMpin() {
+  return AsyncStorage.getItem(KEYS.MPIN);
+}
+
+export async function setStoredMpin(pin) {
+  await AsyncStorage.setItem(KEYS.MPIN, String(pin));
+}
+
+export async function clearStoredMpin() {
+  await AsyncStorage.removeItem(KEYS.MPIN);
+}
+
+export async function exportLedgerBackupJson() {
+  const state = await loadLedgerState();
+  if (!state) return '';
+  return JSON.stringify(
+    {
+      schemaVersion: 1,
+      exportedAt: Date.now(),
+      app: 'TapLedger-RN',
+      data: state,
+    },
+    null,
+    2,
+  );
+}
+
+export async function restoreLedgerBackupJson(rawJson) {
+  const parsed = JSON.parse(rawJson);
+  const data = parsed?.data || parsed;
+  if (!data || !Array.isArray(data.accounts)) {
+    throw new Error('Invalid TapLedger backup JSON');
+  }
+  await saveLedgerState({
+    incomePaise: data.incomePaise || 0,
+    accounts: data.accounts || [],
+    allocations: data.allocations || {},
+    categories:
+      Array.isArray(data.categories) && data.categories.length > 0
+        ? data.categories
+        : DEFAULT_CATEGORIES.map(c => ({ ...c })),
+    transactions: data.transactions || [],
+    merchantRules: data.merchantRules || [],
+    commitments: data.commitments || [],
+    loans: data.loans || [],
+    fixedDeposits: data.fixedDeposits || [],
+    closedPeriods: data.closedPeriods || [],
+    onboardedAt: data.onboardedAt || Date.now(),
+  });
+  await AsyncStorage.setItem(KEYS.ONBOARDING_DONE, 'true');
+  return loadLedgerState();
+}
+
 export async function resetOnboardingState() {
-  await AsyncStorage.multiRemove([KEYS.ONBOARDING_DONE, KEYS.LEDGER_STATE]);
+  await AsyncStorage.multiRemove([
+    KEYS.ONBOARDING_DONE,
+    KEYS.LEDGER_STATE,
+    KEYS.MPIN,
+  ]);
 }

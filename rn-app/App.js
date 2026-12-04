@@ -10,12 +10,17 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AccountsScreen from './src/screens/AccountsScreen';
+import AiAssistantScreen from './src/screens/AiAssistantScreen';
+import BackupRestoreScreen from './src/screens/BackupRestoreScreen';
 import CategoryManagementScreen from './src/screens/CategoryManagementScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
+import DiagnosticsScreen from './src/screens/DiagnosticsScreen';
 import InsightsScreen from './src/screens/InsightsScreen';
+import LoansAndFdsScreen from './src/screens/LoansAndFdsScreen';
 import ManualEntryModal from './src/screens/ManualEntryModal';
 import MerchantRulesScreen from './src/screens/MerchantRulesScreen';
 import MonthCloseScreen from './src/screens/MonthCloseScreen';
+import { MpinGate, MpinSettingsModal } from './src/screens/MpinLockScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import PendingInboxScreen from './src/screens/PendingInboxScreen';
 import StatementImportScreen from './src/screens/StatementImportScreen';
@@ -24,17 +29,22 @@ import {
   addAccountToLedger,
   addCategoryToLedger,
   addCommitmentToLedger,
+  addFixedDepositToLedger,
+  addLoanToLedger,
   addMerchantRuleToLedger,
   addTransactionToLedger,
   applyAutopilotAllocationsInLedger,
   categorizePendingTransactionInLedger,
+  clearStoredMpin,
   closeMonthInLedger,
   deleteMerchantRuleFromLedger,
+  getStoredMpin,
   ignorePendingTransactionInLedger,
   importTransactionsToLedger,
   isOnboardingComplete,
   loadLedgerState,
   resetOnboardingState,
+  setStoredMpin,
   updateCategoryInLedger,
 } from './src/storage/ledgerStorage';
 import { DarkColors, LightColors } from './src/theme/colors';
@@ -64,12 +74,26 @@ export default function App() {
   const [showPendingInbox, setShowPendingInbox] = useState(false);
   const [showStatementImport, setShowStatementImport] = useState(false);
   const [showMerchantRules, setShowMerchantRules] = useState(false);
+  const [showLoansAndFds, setShowLoansAndFds] = useState(false);
+  const [showBackupRestore, setShowBackupRestore] = useState(false);
+  const [showMpinSettings, setShowMpinSettings] = useState(false);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const [showAiAssistant, setShowAiAssistant] = useState(false);
+  const [storedMpin, setStoredMpinState] = useState(null);
+  const [isUnlocked, setIsUnlocked] = useState(true);
 
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        const done = await isOnboardingComplete();
+        const [done, pin] = await Promise.all([
+          isOnboardingComplete(),
+          getStoredMpin(),
+        ]);
+        if (mounted && pin) {
+          setStoredMpinState(pin);
+          setIsUnlocked(false);
+        }
         if (done) {
           const state = await loadLedgerState();
           if (mounted && state) {
@@ -176,6 +200,27 @@ export default function App() {
     if (nextState) setLedgerState(nextState);
   };
 
+  const handleAddLoan = async loan => {
+    const nextState = await addLoanToLedger(loan);
+    if (nextState) setLedgerState(nextState);
+  };
+
+  const handleAddFd = async fd => {
+    const nextState = await addFixedDepositToLedger(fd);
+    if (nextState) setLedgerState(nextState);
+  };
+
+  const handleSetMpin = async pin => {
+    await setStoredMpin(pin);
+    setStoredMpinState(pin);
+  };
+
+  const handleClearMpin = async () => {
+    await clearStoredMpin();
+    setStoredMpinState(null);
+    setIsUnlocked(true);
+  };
+
   if (loading) {
     return (
       <SafeAreaProvider>
@@ -192,6 +237,15 @@ export default function App() {
       <SafeAreaProvider>
         <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
         <OnboardingScreen onOnboardingComplete={handleOnboardingComplete} />
+      </SafeAreaProvider>
+    );
+  }
+
+  if (storedMpin && !isUnlocked) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
+        <MpinGate expectedPin={storedMpin} onUnlock={() => setIsUnlocked(true)} />
       </SafeAreaProvider>
     );
   }
@@ -215,6 +269,11 @@ export default function App() {
             onOpenPendingInbox={() => setShowPendingInbox(true)}
             onOpenStatementImport={() => setShowStatementImport(true)}
             onOpenMerchantRules={() => setShowMerchantRules(true)}
+            onOpenLoansAndFds={() => setShowLoansAndFds(true)}
+            onOpenBackupRestore={() => setShowBackupRestore(true)}
+            onOpenMpinSettings={() => setShowMpinSettings(true)}
+            onOpenDiagnostics={() => setShowDiagnostics(true)}
+            onOpenAiAssistant={() => setShowAiAssistant(true)}
             onResetOnboarding={handleReset}
           />
         )}
@@ -327,6 +386,44 @@ export default function App() {
         onClose={() => setShowMerchantRules(false)}
         onAddRule={handleAddMerchantRule}
         onDeleteRule={handleDeleteMerchantRule}
+      />
+
+      <LoansAndFdsScreen
+        visible={showLoansAndFds}
+        loans={ledgerState.loans}
+        fixedDeposits={ledgerState.fixedDeposits}
+        isPrivacy={isPrivacy}
+        onClose={() => setShowLoansAndFds(false)}
+        onAddLoan={handleAddLoan}
+        onAddFd={handleAddFd}
+      />
+
+      <BackupRestoreScreen
+        visible={showBackupRestore}
+        onClose={() => setShowBackupRestore(false)}
+        onRestored={restoredState => setLedgerState(restoredState)}
+      />
+
+      <MpinSettingsModal
+        visible={showMpinSettings}
+        hasMpin={Boolean(storedMpin)}
+        onClose={() => setShowMpinSettings(false)}
+        onSetMpin={handleSetMpin}
+        onClearMpin={handleClearMpin}
+      />
+
+      <DiagnosticsScreen
+        visible={showDiagnostics}
+        ledgerState={ledgerState}
+        onClose={() => setShowDiagnostics(false)}
+      />
+
+      <AiAssistantScreen
+        visible={showAiAssistant}
+        ledgerState={ledgerState}
+        selectedYear={selectedYear}
+        selectedMonth={selectedMonth}
+        onClose={() => setShowAiAssistant(false)}
       />
       </SafeAreaView>
     </SafeAreaProvider>
