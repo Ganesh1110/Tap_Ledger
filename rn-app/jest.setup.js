@@ -1,4 +1,5 @@
 /* eslint-env jest */
+jest.mock('react-native-get-random-values', () => ({}));
 jest.mock('@react-native-documents/picker', () => ({
   pick: jest.fn(),
   types: {

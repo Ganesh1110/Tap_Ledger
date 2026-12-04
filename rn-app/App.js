@@ -450,6 +450,7 @@ export default function App() {
 
         <BackupRestoreScreen
           visible={showBackupRestore}
+          expectedMpin={storedMpin}
           onClose={() => setShowBackupRestore(false)}
           onRestored={restoredState => {
             setLedgerState(restoredState);

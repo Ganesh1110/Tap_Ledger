@@ -94,6 +94,10 @@ export default function StatementImportScreen({
         type: [types.plainText, types.csv, types.allFiles],
       });
       if (!file?.uri) return;
+      if (typeof file.size === 'number' && file.size > 5 * 1024 * 1024) {
+        setErrorMsg('CSV file exceeds 5 MB limit.');
+        return;
+      }
       const response = await fetch(file.uri);
       const text = await response.text();
       setCsvText(text);

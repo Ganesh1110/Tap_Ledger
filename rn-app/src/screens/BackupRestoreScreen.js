@@ -23,9 +23,13 @@ import {
 import Card from '../ui/Card';
 import { useTheme } from '../ui/theme';
 import { triggerLightHaptic } from '../utils/haptics';
+import { verifyMpinHash } from '../utils/mpinCrypto';
+
+const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 
 export default function BackupRestoreScreen({
   visible,
+  expectedMpin = null,
   onClose,
   onRestored,
 }) {
@@ -39,6 +43,7 @@ export default function BackupRestoreScreen({
   const [pickedName, setPickedName] = useState(null);
   const [showPaste, setShowPaste] = useState(false);
   const [showConfirmRestore, setShowConfirmRestore] = useState(false);
+  const [restoreMpin, setRestoreMpin] = useState('');
   const [canUndo, setCanUndo] = useState(false);
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
@@ -81,6 +86,10 @@ export default function BackupRestoreScreen({
         type: [types.json, types.plainText, types.allFiles],
       });
       if (!file?.uri) return;
+      if (typeof file.size === 'number' && file.size > MAX_BACKUP_BYTES) {
+        setError('Backup file is too large (max 5 MB).');
+        return;
+      }
       const response = await fetch(file.uri);
       const text = await response.text();
       validateLedgerBackupJson(text);
@@ -99,6 +108,16 @@ export default function BackupRestoreScreen({
     setStatus(null);
     try {
       validateLedgerBackupJson(restoreInput);
+      if (expectedMpin) {
+        if (!/^\d{4}$/.test(restoreMpin)) {
+          setError('Enter your 4-digit MPIN to authorize restore.');
+          return;
+        }
+        if (!verifyMpinHash(restoreMpin, expectedMpin)) {
+          setError('Incorrect MPIN.');
+          return;
+        }
+      }
       setShowConfirmRestore(true);
     } catch (err) {
       setError(err.message || 'Invalid backup JSON');
@@ -114,6 +133,7 @@ export default function BackupRestoreScreen({
       triggerLightHaptic();
       onRestored(nextState);
       setRestoreInput('');
+      setRestoreMpin('');
       setPickedName(null);
       setShowPaste(false);
       setCanUndo(await hasRestoreSnapshot());
@@ -197,6 +217,22 @@ export default function BackupRestoreScreen({
                 placeholder="Paste backup JSON here..."
                 placeholderTextColor={colors.textMuted}
                 textAlignVertical="top"
+              />
+            ) : null}
+
+            {expectedMpin && restoreInput.trim() ? (
+              <TextInput
+                style={styles.mpinInput}
+                value={restoreMpin}
+                onChangeText={t => {
+                  setRestoreMpin(t.replace(/\D/g, '').slice(0, 4));
+                  setError(null);
+                }}
+                keyboardType="number-pad"
+                secureTextEntry
+                maxLength={4}
+                placeholder="Enter 4-digit MPIN to authorize restore"
+                placeholderTextColor={colors.textMuted}
               />
             ) : null}
 
@@ -289,6 +325,16 @@ const createStyles = (colors, radius, space, font) =>
       borderRadius: radius.md,
       paddingHorizontal: 12,
       paddingVertical: 10,
+      marginBottom: space.md,
+    },
+    mpinInput: {
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: radius.md,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      color: colors.text,
+      fontSize: 15,
+      fontFamily: font.semibold,
       marginBottom: space.md,
     },
     outlinedBtn: {
