@@ -16,6 +16,7 @@ import Card from '../ui/Card';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import DivergingNetChart from '../ui/DivergingNetChart';
 import DonutChart from '../ui/DonutChart';
+import { CalendarBillsIllustration } from '../ui/Illustrations';
 import MoneyText from '../ui/MoneyText';
 import ProgressRing from '../ui/ProgressRing';
 import { TAB_BAR_SPACE, useTheme } from '../ui/theme';
@@ -474,7 +475,7 @@ export default function InsightsScreen({
         </Text>
         {ledgerState.commitments.length === 0 ? (
           <EmptyState
-            icon="↻"
+            illustration={<CalendarBillsIllustration size={84} />}
             title="No recurring bills yet"
             subtitle="Add Netflix, Rent, or SIPs to include them in your end-of-month forecast."
             actionLabel="Add Recurring Bill"

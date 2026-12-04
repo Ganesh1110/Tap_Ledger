@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState, ModalHeader } from '../components';
 import { BudgetBucket } from '../data/referenceCategories';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
+import { InboxEmptyIllustration } from '../ui/Illustrations';
 import { triggerLightHaptic } from '../utils/haptics';
 import { formatPaiseToRupees } from '../utils/moneyFormatter';
 
@@ -61,6 +62,7 @@ export default function PendingInboxScreen({
         <ScrollView contentContainerStyle={styles.content}>
           {pendingTxs.length === 0 ? (
             <EmptyState
+              illustration={<InboxEmptyIllustration size={84} />}
               title="All Caught Up"
               subtitle="No pending transactions awaiting review."
               actionLabel="Back to Ledger"

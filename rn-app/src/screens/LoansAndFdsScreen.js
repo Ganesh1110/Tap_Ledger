@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState, ModalHeader } from '../components';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
+import { VaultEmptyIllustration } from '../ui/Illustrations';
 import { formatPaiseToRupees, parseRupeesToPaise } from '../utils/moneyFormatter';
 
 function computeMonthlyEmiPaise(principalPaise, annualRatePct, tenureMonths) {
@@ -112,6 +113,7 @@ export default function LoansAndFdsScreen({
           {tab === 'LOANS' ? (
             loans.length === 0 ? (
               <EmptyState
+                illustration={<VaultEmptyIllustration size={84} />}
                 title="No loans tracked yet"
                 subtitle="Add a loan to calculate monthly EMIs and track total debt."
                 actionLabel="Add Loan"
@@ -135,6 +137,7 @@ export default function LoansAndFdsScreen({
             )
           ) : fixedDeposits.length === 0 ? (
             <EmptyState
+              illustration={<VaultEmptyIllustration size={84} />}
               title="No fixed deposits yet"
               subtitle="Track maturity amounts, interest rates, and deposit tenure."
               actionLabel="Add Fixed Deposit"

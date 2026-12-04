@@ -18,6 +18,7 @@ import { BudgetBucket } from '../data/referenceCategories';
 import BuddyMoodCard, { getPaceMood, PaceEmblem } from '../ui/BuddyMoodCard';
 import Card from '../ui/Card';
 import { CategoryIcon } from '../ui/CategoryIcon';
+import { ReceiptEmptyIllustration } from '../ui/Illustrations';
 import MoneyText from '../ui/MoneyText';
 import ProgressRing from '../ui/ProgressRing';
 import { TAB_BAR_SPACE, useTheme } from '../ui/theme';
@@ -384,7 +385,7 @@ export default function DashboardScreen({
         />
         {recentTxs.length === 0 ? (
           <EmptyState
-            icon="+"
+            illustration={<ReceiptEmptyIllustration size={84} />}
             title="No entries yet"
             subtitle="Tap the + button below to record an expense, income, or transfer."
             actionLabel="Log First Entry"

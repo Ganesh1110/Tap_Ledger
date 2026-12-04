@@ -10,9 +10,11 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Trash2 } from 'lucide-react-native';
 import { EmptyState, ModalHeader } from '../components';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
-import { CategoryIcon } from '../ui/CategoryIcon';
+import { CategoryIcon, getBucketTint } from '../ui/CategoryIcon';
+import { RulesEmptyIllustration } from '../ui/Illustrations';
 
 export default function MerchantRulesScreen({
   visible,
@@ -72,6 +74,7 @@ export default function MerchantRulesScreen({
         <ScrollView contentContainerStyle={styles.content}>
           {rules.length === 0 ? (
             <EmptyState
+              illustration={<RulesEmptyIllustration size={84} />}
               title="No rules yet"
               subtitle="Rules auto-categorize imported bank statements and are learned when you review Pending Inbox items."
               actionLabel="Add Rule"
@@ -81,23 +84,25 @@ export default function MerchantRulesScreen({
           ) : (
             rules.map(rule => {
               const cat = categoryMap[rule.categoryId];
+              const tint = getBucketTint(cat?.bucket, colors);
               return (
                 <View key={rule.id} style={styles.card}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: 8 }}>
-                    <CategoryIcon category={cat} size={34} iconSize={17} />
+                  <View style={styles.ruleLeft}>
+                    <CategoryIcon category={cat} size={36} iconSize={18} />
                     <View style={styles.flex1}>
                       <Text style={styles.keyword}>"{rule.keyword}"</Text>
-                      <Text style={styles.sub}>
-                        Maps to {cat ? `${cat.name} (${cat.bucket})` : 'Category'}
-                      </Text>
+                      <View style={[styles.catChipPill, { backgroundColor: `${tint}18`, borderColor: `${tint}35` }]}>
+                        <Text style={[styles.catChipText, { color: tint }]}>
+                          {cat ? `${cat.name} · ${cat.bucket}` : 'Category'}
+                        </Text>
+                      </View>
                     </View>
                   </View>
                   <Pressable
                     style={styles.deleteBtn}
+                    hitSlop={6}
                     onPress={() => onDeleteRule(rule.id)}>
-                    <Text style={[styles.deleteText, { color: colors.expense }]}>
-                      Delete
-                    </Text>
+                    <Trash2 size={16} color={colors.expense} />
                   </Pressable>
                 </View>
               );
@@ -136,8 +141,9 @@ export default function MerchantRulesScreen({
                   return (
                     <Pressable
                       key={cat.id}
-                      style={[styles.chip, active && styles.chipActive]}
+                      style={[styles.chip, styles.catSelectChip, active && styles.chipActive]}
                       onPress={() => setSelectedCategoryId(cat.id)}>
+                      <CategoryIcon category={cat} size={22} iconSize={12} />
                       <Text style={[styles.chipText, active && styles.chipTextActive]}>
                         {cat.name}
                       </Text>
@@ -186,6 +192,17 @@ const createStyles = colors =>
     },
     keyword: { color: colors.text, fontSize: 15, fontWeight: '700' },
     sub: { color: colors.textMuted, fontSize: 12 },
+    ruleLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: 8 },
+    catChipPill: {
+      alignSelf: 'flex-start',
+      marginTop: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 999,
+      borderWidth: 1,
+    },
+    catChipText: { fontSize: 11, fontWeight: '700' },
+    catSelectChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 6 },
     deleteBtn: {
       paddingHorizontal: 10,
       paddingVertical: 6,

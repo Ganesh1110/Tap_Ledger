@@ -251,6 +251,15 @@ export default function StatementImportScreen({
               </View>
             ))}
 
+            <View style={[styles.exampleBox, { backgroundColor: colors.surfaceAlt }]}>
+              <Text style={[type.label, { color: colors.textMuted, marginBottom: 4 }]}>
+                EXAMPLE FORMAT
+              </Text>
+              <Text style={[styles.exampleCode, { color: colors.text }]}>
+                {SAMPLE_CSV}
+              </Text>
+            </View>
+
             <TextInput
               style={[styles.csvInput, { marginTop: space.md }]}
               multiline
@@ -388,5 +397,15 @@ const createStyles = (colors, radius, space, font) =>
       paddingHorizontal: 7,
       paddingVertical: 2,
       borderRadius: 6,
+    },
+    exampleBox: {
+      marginTop: space.md,
+      borderRadius: radius.md,
+      padding: 12,
+    },
+    exampleCode: {
+      fontSize: 11.5,
+      fontFamily: 'monospace',
+      lineHeight: 18,
     },
   });

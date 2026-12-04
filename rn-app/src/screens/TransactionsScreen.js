@@ -16,6 +16,7 @@ import { EmptyState } from '../components';
 import { DEFAULT_CATEGORIES } from '../data/referenceCategories';
 import Card from '../ui/Card';
 import { CategoryIcon } from '../ui/CategoryIcon';
+import { ReceiptEmptyIllustration } from '../ui/Illustrations';
 import MoneyText from '../ui/MoneyText';
 import SpendBarChart from '../ui/SpendBarChart';
 import { TAB_BAR_SPACE, useTheme } from '../ui/theme';
@@ -289,7 +290,7 @@ export default function TransactionsScreen({
         ListEmptyComponent={
           <Card>
             <EmptyState
-              icon="⇄"
+              illustration={<ReceiptEmptyIllustration size={84} />}
               title="No activity yet"
               subtitle="Tap + to log an expense, income, or transfer, or import a CSV statement."
               actionLabel="Log Entry"

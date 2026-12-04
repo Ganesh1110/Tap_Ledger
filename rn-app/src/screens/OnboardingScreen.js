@@ -636,7 +636,11 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
             <View style={styles.stepWrap}>
               <View style={styles.rowBetween}>
                 <Text style={styles.stepHeading}>Budget Envelopes</Text>
-                <Pressable onPress={() => setAllocations(distributeIncome503020(incomePaise))}>
+                <Pressable
+                  onPress={() => {
+                    setHasEditedAllocations(false);
+                    setAllocations(distributeIncome503020(incomePaise));
+                  }}>
                   <Text style={styles.linkText}>Auto 50/30/20</Text>
                 </Pressable>
               </View>
