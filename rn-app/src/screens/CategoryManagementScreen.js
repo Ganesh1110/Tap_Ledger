@@ -15,9 +15,9 @@ import { DarkColors, LightColors, Spacing } from '../theme/colors';
 
 const BUCKETS = [BudgetBucket.NEEDS, BudgetBucket.WANTS, BudgetBucket.SAVINGS];
 const POLICIES = [
-  { key: AdvancePolicy.CARRY_TO_ADVANCE, label: 'Rollover Surplus' },
-  { key: AdvancePolicy.SWEEP_TO_SAVINGS, label: 'Sweep to Savings' },
-  { key: AdvancePolicy.EXPIRE, label: 'Expire Surplus' },
+  { key: AdvancePolicy.CARRY_TO_ADVANCE, label: 'Carries over' },
+  { key: AdvancePolicy.SWEEP_TO_SAVINGS, label: 'Move to Savings' },
+  { key: AdvancePolicy.EXPIRE, label: 'Reset monthly' },
 ];
 
 export default function CategoryManagementScreen({

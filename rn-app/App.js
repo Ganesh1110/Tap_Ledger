@@ -52,6 +52,7 @@ import {
   updateCategoryInLedger,
 } from './src/storage/ledgerStorage';
 import { DarkColors, LightColors, Radius } from './src/theme/colors';
+import FloatingTabBar from './src/ui/FloatingTabBar';
 import { getIstTodayParts } from './src/utils/istDate';
 
 const TABS = [
@@ -359,44 +360,14 @@ export default function App() {
           )}
         </View>
 
-        {/* Persistent Quick-Add FAB */}
-        <Pressable
-          style={[styles.fab, { backgroundColor: colors.primary }]}
-          onPress={() => setShowManualEntry(true)}>
-          <Text style={[styles.fabText, { color: colors.onPrimary }]}>+</Text>
-        </Pressable>
-
         <ToastBanner message={toastMsg} colors={colors} />
 
-        <View
-          style={[
-            styles.tabBar,
-            { backgroundColor: colors.surface, borderTopColor: colors.outline },
-          ]}>
-          {TABS.map(tab => {
-            const active = activeTab === tab.key;
-            return (
-              <Pressable
-                key={tab.key}
-                style={styles.tabItem}
-                onPress={() => setActiveTab(tab.key)}>
-                <View
-                  style={[
-                    styles.tabIndicator,
-                    active && { backgroundColor: colors.primaryContainer },
-                  ]}>
-                  <Text
-                    style={[
-                      styles.tabLabel,
-                      { color: active ? colors.primary : colors.textMuted },
-                    ]}>
-                    {tab.label}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
+        <FloatingTabBar
+          tabs={TABS}
+          activeKey={activeTab}
+          onSelectTab={setActiveTab}
+          onPressAdd={() => setShowManualEntry(true)}
+        />
 
         <ManualEntryModal
           visible={showManualEntry}

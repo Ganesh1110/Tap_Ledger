@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { ConfirmModal } from '../components';
 import { DarkColors, LightColors, Radius, Spacing } from '../theme/colors';
+import { TAB_BAR_SPACE } from '../ui/theme';
 
 export default function MoreScreen({
   ledgerState,
@@ -127,7 +128,7 @@ export default function MoreScreen({
         />
         <View style={styles.divider} />
         <MenuRow
-          title="Data Integrity & Diagnostics"
+          title="Ledger Health"
           subtitle="Account attribution & balance checks"
           onPress={onOpenDiagnostics}
           colors={colors}
@@ -190,7 +191,7 @@ const createStyles = colors =>
   StyleSheet.create({
     flex1: { flex: 1, paddingRight: 10 },
     container: { flex: 1, backgroundColor: colors.background },
-    content: { padding: Spacing.md, paddingBottom: 96, gap: Spacing.sm },
+    content: { padding: Spacing.md, paddingBottom: TAB_BAR_SPACE, gap: Spacing.sm },
     title: { color: colors.text, fontSize: 22, fontWeight: '800', marginBottom: 4 },
     groupLabel: {
       color: colors.textMuted,

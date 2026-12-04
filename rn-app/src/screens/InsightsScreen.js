@@ -6,14 +6,18 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useColorScheme,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { DarkColors, LightColors, Spacing } from '../theme/colors';
+import { ArrowLeft, Plus } from 'lucide-react-native';
+import { EmptyState } from '../components';
+import Card from '../ui/Card';
+import MoneyText from '../ui/MoneyText';
+import ProgressRing from '../ui/ProgressRing';
+import { TAB_BAR_SPACE, useTheme } from '../ui/theme';
 import { computeMonthlySummary } from '../utils/budgetCalculator';
 import { computeCashFlowForecast } from '../utils/cashFlowForecast';
-import { formatPaiseToRupees, parseRupeesToPaise } from '../utils/moneyFormatter';
+import { parseRupeesToPaise } from '../utils/moneyFormatter';
 
 export default function InsightsScreen({
   ledgerState,
@@ -22,9 +26,11 @@ export default function InsightsScreen({
   isPrivacy,
   onAddCommitment,
 }) {
-  const scheme = useColorScheme();
-  const colors = scheme === 'dark' ? DarkColors : LightColors;
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, radius, space, type, font } = useTheme();
+  const styles = useMemo(
+    () => createStyles(colors, radius, space, font),
+    [colors, radius, space, font],
+  );
 
   const [showAddSub, setShowAddSub] = useState(false);
   const [subName, setSubName] = useState('');
@@ -64,8 +70,10 @@ export default function InsightsScreen({
     [monthlySummary.categorySummaries],
   );
 
-  const mask = (paise, opts) =>
-    isPrivacy ? '₹ ••••••' : formatPaiseToRupees(paise, opts);
+  const retainedRatio =
+    forecast.currentLiquidBalancePaise > 0
+      ? Math.max(0, forecast.projectedEndOfMonthBalancePaise) / forecast.currentLiquidBalancePaise
+      : 0;
 
   const handleSaveCommitment = async () => {
     if (!subName.trim()) {
@@ -97,145 +105,187 @@ export default function InsightsScreen({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
-        <Text style={styles.title}>Insights & Forecast</Text>
+        <Text style={[type.title, { color: colors.text }]}>Insights & Forecast</Text>
         <Pressable style={styles.addBtn} onPress={() => setShowAddSub(true)}>
-          <Text style={styles.addBtnText}>+ Subscription</Text>
+          <Plus size={14} color={colors.onPrimary} />
+          <Text style={styles.addBtnText}>Bill</Text>
         </Pressable>
       </View>
 
-      {/* End-of-Month Cash-Flow Forecast */}
-      <View style={styles.card}>
-        <View style={styles.rowBetween}>
+      {/* Hero: End-of-Month Cash-Flow Forecast Ring */}
+      <Card>
+        <View style={styles.heroRow}>
+          <ProgressRing
+            progress={retainedRatio}
+            size={104}
+            stroke={10}
+            color={
+              forecast.projectedEndOfMonthBalancePaise >= 0
+                ? colors.savings
+                : colors.expense
+            }
+            track={colors.surfaceAlt}>
+            <Text style={[type.label, { color: colors.textMuted, fontSize: 9.5 }]}>
+              EOM EST.
+            </Text>
+            <MoneyText
+              paise={forecast.projectedEndOfMonthBalancePaise}
+              masked={isPrivacy}
+              showPaise={false}
+              style={[type.caption, { color: colors.text, fontFamily: font.bold }]}
+            />
+          </ProgressRing>
+
           <View style={styles.flex1}>
-            <Text style={styles.cardTitle}>End-of-Month Cash-Flow Forecast</Text>
-            <Text style={styles.cardSub}>
-              {forecast.daysRemainingInMonth} days remaining this month
+            <Text style={[type.label, { color: colors.textMuted }]}>
+              End-of-month balance
+            </Text>
+            <MoneyText
+              paise={forecast.projectedEndOfMonthBalancePaise}
+              masked={isPrivacy}
+              showSign
+              style={[
+                type.title,
+                {
+                  color:
+                    forecast.projectedEndOfMonthBalancePaise >= 0
+                      ? colors.income
+                      : colors.expense,
+                  marginTop: 2,
+                },
+              ]}
+            />
+            <Text style={[type.caption, { color: colors.textMuted, marginTop: 2 }]}>
+              {forecast.daysRemainingInMonth} days left in month
             </Text>
           </View>
-          <Text
-            style={[
-              styles.projectedVal,
-              {
-                color:
-                  forecast.projectedEndOfMonthBalancePaise >= 0
-                    ? colors.income
-                    : colors.expense,
-              },
-            ]}>
-            {mask(forecast.projectedEndOfMonthBalancePaise, { showSign: true })}
-          </Text>
         </View>
 
         <View style={styles.divider} />
 
         <RowLine
-          label="Current Liquid Balance"
-          value={mask(forecast.currentLiquidBalancePaise)}
+          label="Liquid Balance Now"
+          paise={forecast.currentLiquidBalancePaise}
+          masked={isPrivacy}
           color={colors.income}
           colors={colors}
+          type={type}
+          font={font}
         />
         <RowLine
           label="Upcoming Subscriptions & Bills"
-          value={
-            forecast.upcomingCommitmentsPaise > 0
-              ? `-${mask(forecast.upcomingCommitmentsPaise)}`
-              : mask(0)
-          }
-          color={forecast.upcomingCommitmentsPaise > 0 ? colors.expense : colors.text}
+          paise={-forecast.upcomingCommitmentsPaise}
+          masked={isPrivacy}
+          color={forecast.upcomingCommitmentsPaise > 0 ? colors.expense : colors.textMuted}
           colors={colors}
+          type={type}
+          font={font}
         />
         <RowLine
-          label="Credit Card Dues This Month"
-          value={
-            forecast.upcomingCardDuesPaise > 0
-              ? `-${mask(forecast.upcomingCardDuesPaise)}`
-              : mask(0)
-          }
-          color={forecast.upcomingCardDuesPaise > 0 ? colors.expense : colors.text}
+          label="Card Dues This Month"
+          paise={-forecast.upcomingCardDuesPaise}
+          masked={isPrivacy}
+          color={forecast.upcomingCardDuesPaise > 0 ? colors.expense : colors.textMuted}
           colors={colors}
+          type={type}
+          font={font}
         />
         <RowLine
-          label={`Est. Recurring Spend (${mask(forecast.dailyRecurringSpendPaise)}/day)`}
-          value={
-            forecast.projectedRemainingSpendPaise > 0
-              ? `-${mask(forecast.projectedRemainingSpendPaise)}`
-              : mask(0)
-          }
-          color={forecast.projectedRemainingSpendPaise > 0 ? colors.expense : colors.text}
+          label="Est. Remaining Daily Spend"
+          paise={-forecast.projectedRemainingSpendPaise}
+          masked={isPrivacy}
+          color={forecast.projectedRemainingSpendPaise > 0 ? colors.expense : colors.textMuted}
           colors={colors}
+          type={type}
+          font={font}
         />
-
-        {forecast.upcomingItems.length > 0 && (
-          <>
-            <View style={styles.divider} />
-            <Text style={styles.subHeader}>Upcoming Scheduled Outflows</Text>
-            {forecast.upcomingItems.map(item => (
-              <View key={item.id} style={styles.rowBetween}>
-                <Text style={styles.itemLabel}>
-                  {item.title} · Day {item.dueDay} (
-                  {item.type === 'CREDIT_CARD_DUE' ? 'Card Due' : 'Bill'})
-                </Text>
-                <Text style={[styles.itemVal, { color: colors.expense }]}>
-                  -{mask(item.amountPaise)}
-                </Text>
-              </View>
-            ))}
-          </>
-        )}
-      </View>
+      </Card>
 
       {/* Top Spending Categories */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Top Spending Categories</Text>
+      <Card>
+        <Text style={[type.heading, { color: colors.text, marginBottom: space.sm }]}>
+          Top Spending Categories
+        </Text>
         {topCategories.length === 0 ? (
-          <Text style={styles.cardSub}>No expenses recorded for this month yet.</Text>
-        ) : (
-          topCategories.map(cat => (
-            <View key={cat.id} style={styles.rowBetween}>
-              <Text style={styles.itemLabel}>{cat.name}</Text>
-              <Text style={[styles.itemVal, { color: colors.expense }]}>
-                {mask(cat.spentPaise)}
-              </Text>
-            </View>
-          ))
-        )}
-      </View>
-
-      {/* Active Subscriptions List */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Tracked Subscriptions & Bills</Text>
-        {ledgerState.commitments.length === 0 ? (
-          <Text style={styles.cardSub}>
-            Tap "+ Subscription" to add recurring bills (Netflix, Rent, SIPs) for forecasting.
+          <Text style={[type.caption, { color: colors.textMuted }]}>
+            No expenses logged for this month yet.
           </Text>
         ) : (
-          ledgerState.commitments.map(c => (
-            <View key={c.id} style={styles.rowBetween}>
-              <Text style={styles.itemLabel}>
-                {c.name} · Due Day {c.dueDay}
-              </Text>
-              <Text style={[styles.itemVal, { color: colors.text }]}>
-                {mask(c.amountPaise)}
-              </Text>
+          topCategories.map((cat, idx) => (
+            <View
+              key={cat.id}
+              style={[
+                styles.listRow,
+                idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+              ]}>
+              <Text style={[type.body, { color: colors.text }]}>{cat.name}</Text>
+              <MoneyText
+                paise={cat.spentPaise}
+                masked={isPrivacy}
+                style={[type.body, { color: colors.expense, fontFamily: font.bold }]}
+              />
             </View>
           ))
         )}
-      </View>
+      </Card>
+
+      {/* Tracked Subscriptions & Bills */}
+      <Card>
+        <Text style={[type.heading, { color: colors.text, marginBottom: space.sm }]}>
+          Recurring Bills & Subscriptions
+        </Text>
+        {ledgerState.commitments.length === 0 ? (
+          <EmptyState
+            icon="↻"
+            title="No recurring bills yet"
+            subtitle="Add Netflix, Rent, or SIPs to include them in your end-of-month forecast."
+            actionLabel="Add Recurring Bill"
+            onAction={() => setShowAddSub(true)}
+            colors={{
+              text: colors.text,
+              textMuted: colors.textMuted,
+              primary: colors.primary,
+              onPrimary: colors.onPrimary,
+              surfaceContainer: colors.surfaceAlt,
+            }}
+          />
+        ) : (
+          ledgerState.commitments.map((c, idx) => (
+            <View
+              key={c.id}
+              style={[
+                styles.listRow,
+                idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+              ]}>
+              <Text style={[type.body, { color: colors.text }]}>
+                {c.name} · Day {c.dueDay}
+              </Text>
+              <MoneyText
+                paise={c.amountPaise}
+                masked={isPrivacy}
+                style={[type.body, { color: colors.text, fontFamily: font.bold }]}
+              />
+            </View>
+          ))
+        )}
+      </Card>
 
       <Modal visible={showAddSub} animationType="slide" onRequestClose={() => setShowAddSub(false)}>
         <SafeAreaView style={styles.modalSafe}>
           <View style={styles.modalTopBar}>
-            <Pressable onPress={() => setShowAddSub(false)}>
-              <Text style={styles.cancelText}>Cancel</Text>
+            <Pressable onPress={() => setShowAddSub(false)} style={styles.backBtn}>
+              <ArrowLeft size={22} color={colors.text} />
             </Pressable>
-            <Text style={styles.modalTitle}>Add Subscription / Bill</Text>
+            <Text style={[type.heading, { color: colors.text }]}>Add Recurring Bill</Text>
             <Pressable onPress={handleSaveCommitment}>
-              <Text style={styles.saveText}>Save</Text>
+              <Text style={[type.body, { color: colors.primary, fontFamily: font.bold }]}>
+                Save
+              </Text>
             </Pressable>
           </View>
 
           <View style={styles.modalBody}>
-            <Text style={styles.label}>Name</Text>
+            <Text style={[type.caption, { color: colors.textMuted }]}>Name</Text>
             <TextInput
               style={styles.input}
               value={subName}
@@ -243,7 +293,7 @@ export default function InsightsScreen({
               placeholder="e.g. Netflix, Fiber Internet, Rent"
               placeholderTextColor={colors.textMuted}
             />
-            <Text style={styles.label}>Monthly Amount (₹)</Text>
+            <Text style={[type.caption, { color: colors.textMuted }]}>Monthly Amount (₹)</Text>
             <TextInput
               style={styles.input}
               value={subAmount}
@@ -252,7 +302,7 @@ export default function InsightsScreen({
               placeholder="e.g. 649"
               placeholderTextColor={colors.textMuted}
             />
-            <Text style={styles.label}>Due Day (1–31)</Text>
+            <Text style={[type.caption, { color: colors.textMuted }]}>Due Day (1–31)</Text>
             <TextInput
               style={styles.input}
               value={subDueDay}
@@ -261,7 +311,9 @@ export default function InsightsScreen({
               placeholder="15"
               placeholderTextColor={colors.textMuted}
             />
-            {subError ? <Text style={styles.error}>{subError}</Text> : null}
+            {subError ? (
+              <Text style={{ color: colors.expense, fontFamily: font.bold }}>{subError}</Text>
+            ) : null}
           </View>
         </SafeAreaView>
       </Modal>
@@ -269,76 +321,69 @@ export default function InsightsScreen({
   );
 }
 
-function RowLine({ label, value, color, colors }) {
+function RowLine({ label, paise, masked, color, colors, type, font }) {
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 }}>
-      <Text style={{ color: colors.textMuted, fontSize: 13, flex: 1, paddingRight: 8 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 }}>
+      <Text style={[type.caption, { color: colors.textMuted, flex: 1, paddingRight: 8 }]}>
         {label}
       </Text>
-      <Text style={{ color, fontSize: 13, fontWeight: '700' }}>{value}</Text>
+      <MoneyText
+        paise={paise}
+        masked={masked}
+        style={[type.caption, { color, fontFamily: font.bold }]}
+      />
     </View>
   );
 }
 
-const createStyles = colors =>
+const createStyles = (colors, radius, space, font) =>
   StyleSheet.create({
-    flex1: { flex: 1, paddingRight: 8 },
-    container: { flex: 1, backgroundColor: colors.background },
-    content: { padding: Spacing.md, gap: Spacing.md, paddingBottom: 36 },
+    flex1: { flex: 1 },
+    container: { flex: 1, backgroundColor: colors.bg },
+    content: { padding: space.lg, gap: space.lg, paddingBottom: TAB_BAR_SPACE },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    title: { color: colors.text, fontSize: 22, fontWeight: '800' },
     addBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
       backgroundColor: colors.primary,
-      paddingHorizontal: 12,
+      paddingHorizontal: 14,
       paddingVertical: 8,
-      borderRadius: 999,
+      borderRadius: radius.pill,
     },
-    addBtnText: { color: colors.onPrimary, fontSize: 12, fontWeight: '700' },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: 16,
-      padding: Spacing.md,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      gap: Spacing.xs,
+    addBtnText: { color: colors.onPrimary, fontSize: 13, fontFamily: font.bold },
+    heroRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.border,
+      marginVertical: space.md,
     },
-    rowBetween: {
+    listRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
+      paddingVertical: 10,
     },
-    cardTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
-    cardSub: { color: colors.textMuted, fontSize: 12 },
-    projectedVal: { fontSize: 18, fontWeight: '800' },
-    divider: { height: 1, backgroundColor: colors.outline, marginVertical: 4 },
-    subHeader: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
-    itemLabel: { color: colors.text, fontSize: 13, flex: 1, paddingRight: 8 },
-    itemVal: { fontSize: 13, fontWeight: '700' },
-    modalSafe: { flex: 1, backgroundColor: colors.background },
+    modalSafe: { flex: 1, backgroundColor: colors.bg },
     modalTopBar: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.sm,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
       backgroundColor: colors.surface,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.outline,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
     },
-    cancelText: { color: colors.textMuted, fontSize: 15, fontWeight: '600' },
-    modalTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
-    saveText: { color: colors.primary, fontSize: 15, fontWeight: '700' },
-    modalBody: { padding: Spacing.md, gap: Spacing.sm },
-    label: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginTop: 4 },
+    backBtn: { width: 40, height: 40, justifyContent: 'center' },
+    modalBody: { padding: space.lg, gap: space.sm },
     input: {
       backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
+      borderRadius: radius.md,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
       color: colors.text,
       fontSize: 15,
+      fontFamily: font.medium,
     },
-    error: { color: colors.expense, fontSize: 13, fontWeight: '600', marginTop: 4 },
   });

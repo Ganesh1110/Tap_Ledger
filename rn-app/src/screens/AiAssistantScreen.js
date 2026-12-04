@@ -8,11 +8,11 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useColorScheme,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { DarkColors, LightColors, Spacing } from '../theme/colors';
+import { ArrowLeft, Sparkles } from 'lucide-react-native';
+import { useTheme } from '../ui/theme';
 import { answerFinancialQuery, QUICK_PROMPTS } from '../utils/financialAssistant';
 
 export default function AiAssistantScreen({
@@ -22,16 +22,15 @@ export default function AiAssistantScreen({
   selectedMonth,
   onClose,
 }) {
-  const scheme = useColorScheme();
-  const colors = scheme === 'dark' ? DarkColors : LightColors;
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, radius, space, font } = useTheme();
+  const styles = useMemo(() => createStyles(colors, radius, space, font), [colors, radius, space, font]);
 
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Hi! I am your offline TapLedger Financial Assistant. All answers are computed locally from your ledger with zero cloud calls.',
+      text: 'Hi! Ask me anything about your net worth, safe daily spend, cash-flow forecast, or budget plan. Everything stays private and offline.',
     },
   ]);
 
@@ -56,14 +55,14 @@ export default function AiAssistantScreen({
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.topBar}>
-          <Pressable onPress={onClose}>
-            <Text style={styles.backText}>← Back</Text>
+          <Pressable onPress={onClose} style={styles.backBtn} hitSlop={8}>
+            <ArrowLeft size={22} color={colors.text} />
           </Pressable>
           <View style={styles.titleCenter}>
-            <Text style={styles.title}>AI Financial Assistant</Text>
-            <Text style={styles.subtitle}>On-Device Deterministic Engine</Text>
+            <Text style={styles.title}>Financial Assistant</Text>
+            <Text style={styles.subtitle}>Private & offline</Text>
           </View>
-          <View style={{ width: 56 }} />
+          <View style={styles.backBtn} />
         </View>
 
         <KeyboardAvoidingView
@@ -82,6 +81,12 @@ export default function AiAssistantScreen({
                     styles.bubble,
                     isUser ? styles.userBubble : styles.assistantBubble,
                   ]}>
+                  {!isUser && (
+                    <View style={styles.assistantTag}>
+                      <Sparkles size={12} color={colors.primary} />
+                      <Text style={styles.assistantTagText}>TapLedger</Text>
+                    </View>
+                  )}
                   <Text
                     style={[
                       styles.bubbleText,
@@ -97,6 +102,7 @@ export default function AiAssistantScreen({
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={{ flexGrow: 0 }}
             contentContainerStyle={styles.promptsRow}>
             {QUICK_PROMPTS.map(prompt => (
               <Pressable
@@ -127,29 +133,29 @@ export default function AiAssistantScreen({
   );
 }
 
-const createStyles = colors =>
+const createStyles = (colors, radius, space, font) =>
   StyleSheet.create({
     flex1: { flex: 1 },
-    safeArea: { flex: 1, backgroundColor: colors.background },
+    safeArea: { flex: 1, backgroundColor: colors.bg },
     topBar: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.sm,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
       backgroundColor: colors.surface,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.outline,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
     },
-    backText: { color: colors.primary, fontSize: 15, fontWeight: '600', width: 56 },
+    backBtn: { width: 40, height: 40, justifyContent: 'center' },
     titleCenter: { alignItems: 'center' },
-    title: { color: colors.text, fontSize: 16, fontWeight: '800' },
-    subtitle: { color: colors.income, fontSize: 11, fontWeight: '700' },
-    chatContent: { padding: Spacing.md, gap: Spacing.sm },
+    title: { color: colors.text, fontSize: 16, fontFamily: font.bold },
+    subtitle: { color: colors.income, fontSize: 11, fontFamily: font.semibold },
+    chatContent: { padding: space.lg, gap: space.md },
     bubble: {
       maxWidth: '86%',
-      borderRadius: 16,
-      padding: 12,
+      borderRadius: radius.md,
+      padding: space.md,
     },
     userBubble: {
       alignSelf: 'flex-end',
@@ -158,49 +164,60 @@ const createStyles = colors =>
     assistantBubble: {
       alignSelf: 'flex-start',
       backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.outline,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
     },
-    bubbleText: { fontSize: 14, lineHeight: 20 },
-    userText: { color: colors.onPrimary, fontWeight: '600' },
+    assistantTag: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      marginBottom: 4,
+    },
+    assistantTagText: {
+      color: colors.primary,
+      fontSize: 11,
+      fontFamily: font.bold,
+    },
+    bubbleText: { fontSize: 14, lineHeight: 20, fontFamily: font.medium },
+    userText: { color: colors.onPrimary },
     assistantText: { color: colors.text },
     promptsRow: {
-      paddingHorizontal: Spacing.md,
-      paddingVertical: 8,
+      alignItems: 'center',
       gap: 8,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
     },
     promptChip: {
-      backgroundColor: colors.primaryContainer,
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: 999,
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
     },
-    promptText: { color: colors.onPrimaryContainer, fontSize: 12, fontWeight: '700' },
+    promptText: { color: colors.primary, fontSize: 12.5, fontFamily: font.semibold },
     inputRow: {
       flexDirection: 'row',
-      gap: Spacing.xs,
-      padding: Spacing.sm,
+      gap: space.sm,
+      padding: space.md,
       backgroundColor: colors.surface,
-      borderTopWidth: 1,
-      borderTopColor: colors.outline,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
       alignItems: 'center',
     },
     input: {
       flex: 1,
-      backgroundColor: colors.surfaceContainerLow,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      borderRadius: 999,
-      paddingHorizontal: 14,
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: radius.pill,
+      paddingHorizontal: 16,
       paddingVertical: 10,
       color: colors.text,
       fontSize: 14,
+      fontFamily: font.medium,
     },
     sendBtn: {
       backgroundColor: colors.primary,
-      paddingHorizontal: 16,
+      paddingHorizontal: 18,
       paddingVertical: 10,
-      borderRadius: 999,
+      borderRadius: radius.pill,
     },
-    sendText: { color: colors.onPrimary, fontSize: 14, fontWeight: '700' },
+    sendText: { color: colors.onPrimary, fontSize: 14, fontFamily: font.bold },
   });

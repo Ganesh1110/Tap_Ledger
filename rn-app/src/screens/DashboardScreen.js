@@ -4,24 +4,37 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  useColorScheme,
   View,
 } from 'react-native';
 import {
-  EmptyState,
-  ProgressTrack,
-  SectionHeader,
-  SemanticBadge,
-} from '../components';
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Wallet,
+} from 'lucide-react-native';
+import { EmptyState, ProgressTrack, SectionHeader, SemanticBadge } from '../components';
 import { BudgetBucket } from '../data/referenceCategories';
-import { DarkColors, LightColors, Radius, Spacing } from '../theme/colors';
+import Card from '../ui/Card';
+import MoneyText from '../ui/MoneyText';
+import ProgressRing from '../ui/ProgressRing';
+import { TAB_BAR_SPACE, useTheme } from '../ui/theme';
 import {
   computeAccountBalances,
   computeMonthlySummary,
   computeNetWorth,
 } from '../utils/budgetCalculator';
-import { formatIstDate, MONTH_FULL } from '../utils/istDate';
-import { formatPaiseToRupees } from '../utils/moneyFormatter';
+import { formatIstDate, getIstTodayParts, MONTH_FULL } from '../utils/istDate';
+
+function getGreeting() {
+  const { hours } = getIstTodayParts();
+  if (hours < 12) return 'Good morning';
+  if (hours < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
 export default function DashboardScreen({
   ledgerState,
@@ -37,18 +50,17 @@ export default function DashboardScreen({
   onOpenPendingInbox,
   onOpenManualEntry,
 }) {
-  const scheme = useColorScheme();
-  const colors = scheme === 'dark' ? DarkColors : LightColors;
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, radius, space, type, font } = useTheme();
+  const styles = useMemo(
+    () => createStyles(colors, radius, space, font),
+    [colors, radius, space, font],
+  );
 
   const accountSummaries = useMemo(
     () => computeAccountBalances(ledgerState.accounts, ledgerState.transactions),
     [ledgerState.accounts, ledgerState.transactions],
   );
-  const netWorth = useMemo(
-    () => computeNetWorth(accountSummaries),
-    [accountSummaries],
-  );
+  const netWorth = useMemo(() => computeNetWorth(accountSummaries), [accountSummaries]);
   const summary = useMemo(
     () =>
       computeMonthlySummary({
@@ -80,13 +92,21 @@ export default function DashboardScreen({
     [ledgerState.accounts],
   );
 
-  const mask = paise => (isPrivacy ? '₹ ••••••' : formatPaiseToRupees(paise));
+  const spendRatio =
+    summary.nonSavingsBudgetPaise > 0
+      ? summary.totalSpentPaise / summary.nonSavingsBudgetPaise
+      : 0;
+  const ringColor =
+    summary.remainingSpendBudgetPaise < 0
+      ? colors.expense
+      : spendRatio >= 0.8
+      ? colors.warning
+      : colors.primary;
 
   const spendStatus =
     summary.remainingSpendBudgetPaise < 0
       ? 'OVER'
-      : summary.nonSavingsBudgetPaise > 0 &&
-        summary.totalSpentPaise * 100 >= summary.nonSavingsBudgetPaise * 80
+      : spendRatio >= 0.8
       ? 'WARNING'
       : 'ON_TRACK';
 
@@ -94,78 +114,104 @@ export default function DashboardScreen({
     budgetedPaise: 0,
     spentPaise: 0,
   };
-  const companionMessage =
-    summary.remainingSpendBudgetPaise >= 0 && summary.safeDailyPaise > 0
-      ? `Right on pace — ${mask(summary.safeDailyPaise)}/day safe to spend today.`
-      : savingsBucket.spentPaise > 0
-      ? `You've set aside ${mask(savingsBucket.spentPaise)} toward Savings this month.`
-      : 'Keep daily spending steady to protect your Savings goal.';
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}>
-      {/* Month Switcher & Privacy */}
+      {/* Greeting & Month Switcher */}
       <View style={styles.headerRow}>
-        <View style={styles.monthSwitcher}>
-          <Pressable onPress={onPrevMonth} style={styles.iconBtn} hitSlop={6}>
-            <Text style={styles.iconBtnText}>‹</Text>
-          </Pressable>
-          <Text style={styles.monthTitle}>
-            {MONTH_FULL[selectedMonth - 1]} {selectedYear}
-          </Text>
-          <Pressable onPress={onNextMonth} style={styles.iconBtn} hitSlop={6}>
-            <Text style={styles.iconBtnText}>›</Text>
-          </Pressable>
+        <View>
+          <Text style={[type.caption, { color: colors.textMuted }]}>{getGreeting()}</Text>
+          <View style={styles.monthSwitcher}>
+            <Pressable onPress={onPrevMonth} style={styles.iconBtn} hitSlop={6}>
+              <ChevronLeft size={18} color={colors.text} />
+            </Pressable>
+            <Text style={[type.title, { color: colors.text }]}>
+              {MONTH_FULL[selectedMonth - 1]} {selectedYear}
+            </Text>
+            <Pressable onPress={onNextMonth} style={styles.iconBtn} hitSlop={6}>
+              <ChevronRight size={18} color={colors.text} />
+            </Pressable>
+          </View>
         </View>
 
-        <Pressable onPress={onTogglePrivacy} style={styles.pillBtn}>
-          <Text style={styles.pillBtnText}>{isPrivacy ? 'Show' : 'Hide'}</Text>
+        <Pressable onPress={onTogglePrivacy} style={styles.privacyBtn} hitSlop={8}>
+          {isPrivacy ? (
+            <EyeOff size={18} color={colors.primary} />
+          ) : (
+            <Eye size={18} color={colors.textMuted} />
+          )}
         </Pressable>
       </View>
 
-      {/* Net Worth & Safe Daily Spend Hero Card */}
-      <View style={styles.heroCard}>
-        <View style={styles.heroTopRow}>
-          <Pressable onPress={onOpenAccounts} style={styles.flex1}>
-            <Text style={styles.heroLabel}>Net Worth · {accountSummaries.length} Accounts ›</Text>
-            <Text style={styles.heroValue}>{mask(netWorth.netWorthPaise)}</Text>
-          </Pressable>
-          <View style={styles.safePill}>
-            <Text style={styles.safePillLabel}>Safe / Day</Text>
-            <Text style={styles.safePillValue}>{mask(summary.safeDailyPaise)}</Text>
+      {/* Hero Card: Safe to Spend Today Ring + Net Worth */}
+      <Card>
+        <View style={styles.heroRow}>
+          <ProgressRing
+            progress={1 - Math.min(1, spendRatio)}
+            size={112}
+            stroke={11}
+            color={ringColor}
+            track={colors.surfaceAlt}>
+            <Text style={[type.label, { color: colors.textMuted, fontSize: 9.5 }]}>
+              SAFE / DAY
+            </Text>
+            <MoneyText
+              paise={summary.safeDailyPaise}
+              masked={isPrivacy}
+              showPaise={false}
+              style={[type.heading, { color: colors.text, marginTop: 2 }]}
+            />
+          </ProgressRing>
+
+          <View style={styles.heroRight}>
+            <Text style={[type.label, { color: colors.textMuted }]}>Safe to spend today</Text>
+            <MoneyText
+              paise={summary.remainingSpendBudgetPaise}
+              masked={isPrivacy}
+              style={[
+                type.title,
+                {
+                  color:
+                    summary.remainingSpendBudgetPaise >= 0
+                      ? colors.text
+                      : colors.expense,
+                  marginTop: 2,
+                },
+              ]}
+            />
+            <Text style={[type.caption, { color: colors.textMuted, marginBottom: 8 }]}>
+              {summary.remainingSpendBudgetPaise >= 0
+                ? `left across ${summary.daysRemaining} day(s)`
+                : 'over monthly spend plan'}
+            </Text>
+            <SemanticBadge type={spendStatus} colors={colors} />
           </View>
         </View>
 
         <View style={styles.heroDivider} />
 
-        <View style={styles.heroBottomRow}>
-          <View>
-            <Text style={styles.heroSubLabel}>Spent This Month</Text>
-            <Text style={[styles.heroSubValue, { color: colors.expense }]}>
-              {mask(summary.totalSpentPaise)}
-            </Text>
+        <Pressable onPress={onOpenAccounts} style={styles.netWorthRow}>
+          <View style={styles.netWorthLeft}>
+            <View style={[styles.walletIcon, { backgroundColor: colors.primarySoft }]}>
+              <Wallet size={16} color={colors.primary} />
+            </View>
+            <View>
+              <Text style={[type.caption, { color: colors.textMuted }]}>
+                Net Worth · {accountSummaries.length} Accounts
+              </Text>
+              <MoneyText
+                paise={netWorth.netWorthPaise}
+                masked={isPrivacy}
+                style={[type.heading, { color: colors.text }]}
+              />
+            </View>
           </View>
-          <View style={styles.alignEnd}>
-            <SemanticBadge type={spendStatus} colors={colors} />
-            <Text
-              style={[
-                styles.heroSubValue,
-                {
-                  color:
-                    summary.remainingSpendBudgetPaise >= 0
-                      ? colors.income
-                      : colors.expense,
-                  marginTop: 4,
-                },
-              ]}>
-              {summary.remainingSpendBudgetPaise >= 0 ? 'Left: ' : 'Over: '}
-              {mask(Math.abs(summary.remainingSpendBudgetPaise))}
-            </Text>
-          </View>
-        </View>
-      </View>
+          <ChevronRight size={18} color={colors.primary} />
+        </Pressable>
+      </Card>
 
       {/* Optional Money Meow Savings Companion */}
       {ledgerState.playfulMode && (
@@ -173,7 +219,13 @@ export default function DashboardScreen({
           <Text style={styles.companionIcon}>🐾</Text>
           <View style={styles.flex1}>
             <Text style={styles.companionTitle}>Money Meow · Savings Pace</Text>
-            <Text style={styles.companionText}>{companionMessage}</Text>
+            <Text style={styles.companionText}>
+              {summary.remainingSpendBudgetPaise >= 0
+                ? `Steady pace! ${summary.daysRemaining} days left in ${MONTH_FULL[selectedMonth - 1]}.`
+                : savingsBucket.spentPaise > 0
+                ? 'Savings protected — keep trimming wants this week.'
+                : 'Pause non-essential spends to get back on track.'}
+            </Text>
           </View>
         </View>
       )}
@@ -182,59 +234,70 @@ export default function DashboardScreen({
       {pendingCount > 0 && (
         <Pressable style={styles.pendingBanner} onPress={onOpenPendingInbox}>
           <Text style={styles.pendingTitle}>
-            {pendingCount} transaction{pendingCount > 1 ? 's' : ''} awaiting triage
+            {pendingCount} transaction{pendingCount > 1 ? 's' : ''} awaiting review
           </Text>
           <Text style={styles.pendingAction}>Review ›</Text>
         </Pressable>
       )}
 
-      {/* 50 / 30 / 20 Bucket Overview */}
-      <View style={styles.card}>
+      {/* 50 / 30 / 20 Bucket Summary */}
+      <Card>
         <SectionHeader
-          title="50 / 30 / 20 Buckets"
-          actionLabel="Manage ›"
+          title="Monthly Plan"
+          actionLabel="Budgets ›"
           onAction={onOpenBudgets}
-          colors={colors}
+          colors={{ text: colors.text, primary: colors.primary }}
         />
-        {[BudgetBucket.NEEDS, BudgetBucket.WANTS, BudgetBucket.SAVINGS].map(bucket => {
-          const b = summary.bucketSummaries[bucket] || { budgetedPaise: 0, spentPaise: 0 };
-          const pct =
-            b.budgetedPaise > 0
-              ? Math.min(100, Math.floor((b.spentPaise * 100) / b.budgetedPaise))
-              : 0;
-          const barColor =
-            bucket === BudgetBucket.SAVINGS
-              ? colors.income
-              : pct >= 100
-              ? colors.expense
-              : pct >= 80
-              ? colors.warning
-              : colors.primary;
-          return (
-            <View key={bucket} style={styles.bucketBlock}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.bucketName}>{bucket}</Text>
-                <Text style={styles.bucketAmounts}>
-                  {mask(b.spentPaise)} / {mask(b.budgetedPaise)}
-                </Text>
+        <View style={styles.bucketList}>
+          {[
+            { key: BudgetBucket.NEEDS, label: 'Needs', color: colors.needs },
+            { key: BudgetBucket.WANTS, label: 'Wants', color: colors.wants },
+            { key: BudgetBucket.SAVINGS, label: 'Savings', color: colors.savings },
+          ].map(({ key, label, color }) => {
+            const b = summary.bucketSummaries[key] || { budgetedPaise: 0, spentPaise: 0 };
+            const pct =
+              b.budgetedPaise > 0
+                ? Math.min(100, Math.floor((b.spentPaise * 100) / b.budgetedPaise))
+                : 0;
+            return (
+              <View key={key} style={styles.bucketBlock}>
+                <View style={styles.rowBetween}>
+                  <View style={styles.dotLabel}>
+                    <View style={[styles.dot, { backgroundColor: color }]} />
+                    <Text style={[type.body, { color: colors.text, fontFamily: font.semibold }]}>
+                      {label}
+                    </Text>
+                  </View>
+                  <View style={styles.amountInline}>
+                    <MoneyText
+                      paise={b.spentPaise}
+                      masked={isPrivacy}
+                      showPaise={false}
+                      style={[type.caption, { color: colors.text, fontFamily: font.bold }]}
+                    />
+                    <Text style={[type.caption, { color: colors.textMuted }]}> / </Text>
+                    <MoneyText
+                      paise={b.budgetedPaise}
+                      masked={isPrivacy}
+                      showPaise={false}
+                      style={[type.caption, { color: colors.textMuted }]}
+                    />
+                  </View>
+                </View>
+                <ProgressTrack percent={pct} color={color} trackColor={colors.surfaceAlt} />
               </View>
-              <ProgressTrack
-                percent={pct}
-                color={barColor}
-                trackColor={colors.surfaceContainerHigh}
-              />
-            </View>
-          );
-        })}
-      </View>
+            );
+          })}
+        </View>
+      </Card>
 
       {/* Recent Activity */}
-      <View style={styles.card}>
+      <Card>
         <SectionHeader
           title="Recent Activity"
           actionLabel={recentTxs.length > 0 ? 'See all ›' : undefined}
           onAction={onOpenActivity}
-          colors={colors}
+          colors={{ text: colors.text, primary: colors.primary }}
         />
         {recentTxs.length === 0 ? (
           <EmptyState
@@ -243,166 +306,161 @@ export default function DashboardScreen({
             subtitle="Tap the + button below to record an expense, income, or transfer."
             actionLabel="Log First Entry"
             onAction={onOpenManualEntry}
-            colors={colors}
+            colors={{
+              text: colors.text,
+              textMuted: colors.textMuted,
+              primary: colors.primary,
+              onPrimary: colors.onPrimary,
+              surfaceContainer: colors.surfaceAlt,
+            }}
           />
         ) : (
           recentTxs.map((tx, idx) => {
-            const semType =
-              tx.kind === 'TRANSFER'
-                ? 'TRANSFER'
-                : tx.direction === 'IN' || tx.kind === 'INCOME'
-                ? 'INCOME'
-                : 'EXPENSE';
-            const accLabel =
-              tx.kind === 'TRANSFER'
-                ? `${accountMap[tx.accountId] || 'From'} → ${accountMap[tx.toAccountId] || 'To'}`
-                : accountMap[tx.accountId] || 'Account';
+            const isIncome = tx.direction === 'IN' || tx.kind === 'INCOME';
+            const isTransfer = tx.kind === 'TRANSFER';
+            const badgeBg = isTransfer
+              ? colors.transferSoft
+              : isIncome
+              ? colors.incomeSoft
+              : colors.expenseSoft;
+            const badgeFg = isTransfer
+              ? colors.transfer
+              : isIncome
+              ? colors.income
+              : colors.expense;
+            const accLabel = isTransfer
+              ? `${accountMap[tx.accountId] || 'From'} → ${accountMap[tx.toAccountId] || 'To'}`
+              : accountMap[tx.accountId] || 'Account';
 
             return (
               <View
                 key={tx.id}
-                style={[styles.txRow, idx > 0 && styles.txDivider]}>
+                style={[
+                  styles.txRow,
+                  idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+                ]}>
+                <View style={[styles.txAvatar, { backgroundColor: badgeBg }]}>
+                  {isTransfer ? (
+                    <ArrowLeftRight size={16} color={badgeFg} />
+                  ) : isIncome ? (
+                    <ArrowDownLeft size={16} color={badgeFg} />
+                  ) : (
+                    <ArrowUpRight size={16} color={badgeFg} />
+                  )}
+                </View>
                 <View style={styles.flex1}>
-                  <Text style={styles.txMerchant}>{tx.merchant || 'Entry'}</Text>
-                  <Text style={styles.txMeta}>
+                  <Text style={[type.body, { color: colors.text, fontFamily: font.semibold }]}>
+                    {tx.merchant || 'Entry'}
+                  </Text>
+                  <Text style={[type.caption, { color: colors.textMuted }]}>
                     {accLabel} · {formatIstDate(tx.occurredAt || tx.createdAt)}
                   </Text>
                 </View>
-                <View style={styles.alignEnd}>
-                  <SemanticBadge type={semType} colors={colors} />
-                  <Text
-                    style={[
-                      styles.txAmount,
-                      {
-                        color:
-                          semType === 'INCOME'
-                            ? colors.income
-                            : semType === 'TRANSFER'
-                            ? colors.transfer
-                            : colors.expense,
-                      },
-                    ]}>
-                    {isPrivacy ? '₹ ••••' : formatPaiseToRupees(tx.amountPaise)}
-                  </Text>
-                </View>
+                <MoneyText
+                  paise={isIncome ? tx.amountPaise : isTransfer ? tx.amountPaise : -tx.amountPaise}
+                  showSign={!isTransfer}
+                  masked={isPrivacy}
+                  style={[type.body, { color: badgeFg, fontFamily: font.bold }]}
+                />
               </View>
             );
           })
         )}
-      </View>
+      </Card>
     </ScrollView>
   );
 }
 
-const createStyles = colors =>
+const createStyles = (colors, radius, space, font) =>
   StyleSheet.create({
     flex1: { flex: 1, paddingRight: 8 },
-    alignEnd: { alignItems: 'flex-end' },
-    container: { flex: 1, backgroundColor: colors.background },
-    content: { padding: Spacing.md, paddingBottom: 96, gap: Spacing.md },
+    container: { flex: 1, backgroundColor: colors.bg },
+    content: { padding: space.lg, paddingBottom: TAB_BAR_SPACE, gap: space.lg },
     headerRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
     },
-    monthSwitcher: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    monthSwitcher: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
     iconBtn: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      backgroundColor: colors.surfaceContainer,
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      backgroundColor: colors.surface,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    iconBtnText: { color: colors.text, fontSize: 18, fontWeight: '700' },
-    monthTitle: { color: colors.text, fontSize: 18, fontWeight: '800' },
-    pillBtn: {
-      backgroundColor: colors.surfaceContainer,
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: Radius.pill,
-      borderWidth: 1,
-      borderColor: colors.outline,
-    },
-    pillBtnText: { color: colors.text, fontSize: 12, fontWeight: '700' },
-    heroCard: {
+    privacyBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
       backgroundColor: colors.surface,
-      borderRadius: Radius.xl,
-      padding: Spacing.md,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      gap: Spacing.sm,
-    },
-    heroTopRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
+      justifyContent: 'center',
     },
-    heroLabel: { color: colors.primary, fontSize: 13, fontWeight: '700' },
-    heroValue: { color: colors.text, fontSize: 28, fontWeight: '800', marginTop: 2 },
-    safePill: {
-      backgroundColor: colors.primaryContainer,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: Radius.md,
-      alignItems: 'flex-end',
+    heroRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+    heroRight: { flex: 1 },
+    heroDivider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.border,
+      marginVertical: space.md,
     },
-    safePillLabel: { color: colors.onPrimaryContainer, fontSize: 11, fontWeight: '700' },
-    safePillValue: { color: colors.onPrimaryContainer, fontSize: 15, fontWeight: '800' },
-    heroDivider: { height: 1, backgroundColor: colors.outline },
-    heroBottomRow: {
+    netWorthRow: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
+      justifyContent: 'space-between',
     },
-    heroSubLabel: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
-    heroSubValue: { fontSize: 15, fontWeight: '700', marginTop: 2 },
+    netWorthLeft: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    walletIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     companionCard: {
       backgroundColor: colors.companionBg,
-      borderRadius: Radius.lg,
-      padding: Spacing.sm,
+      borderRadius: radius.md,
+      padding: space.md,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Spacing.sm,
+      gap: space.md,
     },
     companionIcon: { fontSize: 22 },
-    companionTitle: { color: colors.companionText, fontSize: 12, fontWeight: '800' },
-    companionText: { color: colors.companionText, fontSize: 13, fontWeight: '600' },
+    companionTitle: { color: colors.companionText, fontSize: 12, fontFamily: font.bold },
+    companionText: { color: colors.companionText, fontSize: 13, fontFamily: font.medium },
     pendingBanner: {
-      backgroundColor: colors.warningContainer,
-      borderRadius: Radius.md,
-      paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.sm,
+      backgroundColor: colors.warningSoft,
+      borderRadius: radius.md,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
     },
-    pendingTitle: { color: colors.text, fontSize: 13, fontWeight: '700' },
-    pendingAction: { color: colors.warning, fontSize: 13, fontWeight: '800' },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: Radius.lg,
-      padding: Spacing.md,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      gap: Spacing.sm,
-    },
-    bucketBlock: { gap: 4 },
+    pendingTitle: { color: colors.text, fontSize: 13, fontFamily: font.bold },
+    pendingAction: { color: colors.warning, fontSize: 13, fontFamily: font.extrabold },
+    bucketList: { gap: space.md, marginTop: space.md },
+    bucketBlock: { gap: 6 },
     rowBetween: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
     },
-    bucketName: { color: colors.text, fontSize: 13, fontWeight: '700' },
-    bucketAmounts: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
+    dotLabel: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    dot: { width: 9, height: 9, borderRadius: 5 },
+    amountInline: { flexDirection: 'row', alignItems: 'center' },
     txRow: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
-      paddingVertical: 8,
+      gap: space.md,
+      paddingVertical: 10,
     },
-    txDivider: { borderTopWidth: 1, borderTopColor: colors.outline },
-    txMerchant: { color: colors.text, fontSize: 14, fontWeight: '700' },
-    txMeta: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
-    txAmount: { fontSize: 14, fontWeight: '800', marginTop: 3 },
+    txAvatar: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
   });

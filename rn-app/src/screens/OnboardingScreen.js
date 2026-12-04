@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import ProgressRing from '../ui/ProgressRing';
 import {
   BudgetBucket,
   DEFAULT_CATEGORIES,
@@ -26,7 +27,7 @@ const STEPS = [
   'Welcome',
   'Step 1 of 5: Income',
   'Step 2 of 5: Accounts',
-  'Step 3 of 5: Envelopes',
+  'Step 3 of 5: Monthly Plan',
   'Step 4 of 5: Privacy',
   'Step 5 of 5: Review',
 ];
@@ -379,10 +380,29 @@ export default function OnboardingScreen({ onOnboardingComplete }) {
 
               {incomePaise > 0 && (
                 <View style={styles.card}>
-                  <Text style={styles.cardTitle}>50 / 30 / 20 Preview</Text>
-                  <RowStat label="Needs (50%)" value={formatPaiseToRupees(Math.floor(incomePaise * 0.5))} colors={colors} />
-                  <RowStat label="Wants (30%)" value={formatPaiseToRupees(Math.floor(incomePaise * 0.3))} colors={colors} />
-                  <RowStat label="Savings (20%)" value={formatPaiseToRupees(incomePaise - Math.floor(incomePaise * 0.5) - Math.floor(incomePaise * 0.3))} colors={colors} />
+                  <Text style={styles.cardTitle}>50 / 30 / 20 Plan Preview</Text>
+                  <View style={styles.ringPreviewRow}>
+                    {[
+                      { label: 'Needs', pct: 0.5, paise: Math.floor(incomePaise * 0.5), color: colors.needs },
+                      { label: 'Wants', pct: 0.3, paise: Math.floor(incomePaise * 0.3), color: colors.wants },
+                      { label: 'Savings', pct: 0.2, paise: incomePaise - Math.floor(incomePaise * 0.5) - Math.floor(incomePaise * 0.3), color: colors.savings },
+                    ].map(item => (
+                      <View key={item.label} style={styles.ringPreviewCol}>
+                        <ProgressRing
+                          progress={item.pct}
+                          size={76}
+                          stroke={8}
+                          color={item.color}
+                          track={colors.surfaceContainer}>
+                          <Text style={styles.ringPctText}>{Math.round(item.pct * 100)}%</Text>
+                        </ProgressRing>
+                        <Text style={styles.ringLabelText}>{item.label}</Text>
+                        <Text style={styles.ringAmtText}>
+                          {formatPaiseToRupees(item.paise).replace('.00', '')}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
                 </View>
               )}
             </View>
@@ -692,6 +712,11 @@ const createStyles = colors =>
       fontWeight: '800',
     },
     checklistDivider: { height: 1, backgroundColor: colors.outline },
+    ringPreviewRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 6 },
+    ringPreviewCol: { alignItems: 'center', flex: 1, gap: 4 },
+    ringPctText: { color: colors.text, fontSize: 13, fontWeight: '800' },
+    ringLabelText: { color: colors.text, fontSize: 12, fontWeight: '700', marginTop: 2 },
+    ringAmtText: { color: colors.textMuted, fontSize: 11, fontWeight: '600' },
     bucketSubtotal: { color: colors.primary, fontSize: 13, fontWeight: '700' },
     footer: {
       paddingHorizontal: Spacing.md,

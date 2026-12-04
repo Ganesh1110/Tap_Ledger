@@ -4,15 +4,17 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  useColorScheme,
   View,
 } from 'react-native';
+import { SlidersHorizontal } from 'lucide-react-native';
 import { ProgressTrack, SectionHeader, SemanticBadge } from '../components';
 import { BudgetBucket } from '../data/referenceCategories';
-import { DarkColors, LightColors, Radius, Spacing } from '../theme/colors';
+import Card from '../ui/Card';
+import MoneyText from '../ui/MoneyText';
+import ProgressRing from '../ui/ProgressRing';
+import { TAB_BAR_SPACE, useTheme } from '../ui/theme';
 import { computeMonthlySummary } from '../utils/budgetCalculator';
 import { MONTH_FULL } from '../utils/istDate';
-import { formatPaiseToRupees } from '../utils/moneyFormatter';
 
 export default function BudgetsScreen({
   ledgerState,
@@ -22,9 +24,11 @@ export default function BudgetsScreen({
   onOpenCategories,
   onOpenMonthClose,
 }) {
-  const scheme = useColorScheme();
-  const colors = scheme === 'dark' ? DarkColors : LightColors;
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, radius, space, type, font } = useTheme();
+  const styles = useMemo(
+    () => createStyles(colors, radius, space, font),
+    [colors, radius, space, font],
+  );
 
   const summary = useMemo(
     () =>
@@ -43,7 +47,11 @@ export default function BudgetsScreen({
     p => p.year === selectedYear && p.month === selectedMonth,
   );
 
-  const mask = paise => (isPrivacy ? '₹ ••••••' : formatPaiseToRupees(paise));
+  const bucketColor = bucket => {
+    if (bucket === BudgetBucket.WANTS) return colors.wants;
+    if (bucket === BudgetBucket.SAVINGS) return colors.savings;
+    return colors.needs;
+  };
 
   return (
     <ScrollView
@@ -52,167 +60,212 @@ export default function BudgetsScreen({
       showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.title}>Budgets</Text>
-          <Text style={styles.sub}>
+          <Text style={[type.title, { color: colors.text }]}>Monthly Plan</Text>
+          <Text style={[type.caption, { color: colors.textMuted }]}>
             {MONTH_FULL[selectedMonth - 1]} {selectedYear}
             {isClosed ? ' · Closed' : ''}
           </Text>
         </View>
         <Pressable style={styles.pillBtn} onPress={onOpenCategories}>
+          <SlidersHorizontal size={14} color={colors.text} />
           <Text style={styles.pillBtnText}>Categories</Text>
         </Pressable>
       </View>
 
-      {/* Month Close & Budget Autopilot Banner */}
+      {/* Hero: 3 Bucket Rings */}
+      <Card>
+        <Text style={[type.label, { color: colors.textMuted, marginBottom: space.md }]}>
+          50 / 30 / 20 Breakdown
+        </Text>
+        <View style={styles.ringsRow}>
+          {[
+            { key: BudgetBucket.NEEDS, label: 'Needs', color: colors.needs },
+            { key: BudgetBucket.WANTS, label: 'Wants', color: colors.wants },
+            { key: BudgetBucket.SAVINGS, label: 'Savings', color: colors.savings },
+          ].map(({ key, label, color }) => {
+            const b = summary.bucketSummaries[key] || { budgetedPaise: 0, spentPaise: 0 };
+            const left = b.budgetedPaise - b.spentPaise;
+            const progress = b.budgetedPaise > 0 ? b.spentPaise / b.budgetedPaise : 0;
+            return (
+              <View key={key} style={styles.ringCol}>
+                <ProgressRing
+                  progress={progress}
+                  size={92}
+                  stroke={9}
+                  color={color}
+                  track={colors.surfaceAlt}>
+                  <MoneyText
+                    paise={left}
+                    masked={isPrivacy}
+                    showPaise={false}
+                    style={[type.caption, { color: colors.text, fontFamily: font.bold }]}
+                  />
+                  <Text style={{ fontSize: 10, color: colors.textMuted, fontFamily: font.medium }}>
+                    left
+                  </Text>
+                </ProgressRing>
+                <Text style={[type.body, { color: colors.text, fontFamily: font.bold, marginTop: 8 }]}>
+                  {label}
+                </Text>
+                <MoneyText
+                  paise={b.budgetedPaise}
+                  masked={isPrivacy}
+                  showPaise={false}
+                  style={[type.caption, { color: colors.textMuted }]}
+                />
+              </View>
+            );
+          })}
+        </View>
+      </Card>
+
+      {/* Month Close & Budget Autopilot */}
       <Pressable style={styles.closeCard} onPress={onOpenMonthClose}>
         <View style={styles.flex1}>
-          <Text style={styles.closeTitle}>Month Close & Budget Autopilot</Text>
+          <Text style={styles.closeTitle}>Month Close & Autopilot</Text>
           <Text style={styles.closeSub}>
             {isClosed
-              ? 'Period closed · view summary & trailing 3–6 mo suggestions'
-              : 'Review surplus, apply 3–6 mo autopilot suggestions, or close period'}
+              ? 'Period closed · view summary & trailing average plan'
+              : 'Close month or apply 3–6 mo average suggestions'}
           </Text>
         </View>
         <Text style={styles.closeArrow}>›</Text>
       </Pressable>
 
-      {/* 50 / 30 / 20 Bucket Summary */}
-      <View style={styles.card}>
-        <SectionHeader title="50 / 30 / 20 Allocation" colors={colors} />
-        {[BudgetBucket.NEEDS, BudgetBucket.WANTS, BudgetBucket.SAVINGS].map(bucket => {
-          const b = summary.bucketSummaries[bucket] || { budgetedPaise: 0, spentPaise: 0 };
-          const pct =
-            b.budgetedPaise > 0
-              ? Math.min(100, Math.floor((b.spentPaise * 100) / b.budgetedPaise))
-              : 0;
-          const barColor =
-            bucket === BudgetBucket.SAVINGS
-              ? colors.income
-              : pct >= 100
-              ? colors.expense
-              : pct >= 80
-              ? colors.warning
-              : colors.primary;
-          return (
-            <View key={bucket} style={styles.bucketRow}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.bucketLabel}>{bucket}</Text>
-                <Text style={styles.bucketMeta}>
-                  {mask(b.spentPaise)} / {mask(b.budgetedPaise)} ({pct}%)
-                </Text>
-              </View>
-              <ProgressTrack
-                percent={pct}
-                color={barColor}
-                trackColor={colors.surfaceContainerHigh}
-              />
-            </View>
-          );
-        })}
-      </View>
-
-      {/* Category Envelopes */}
-      <View style={styles.card}>
+      {/* Category Rows */}
+      <Card>
         <SectionHeader
-          title="Category Envelopes"
+          title="Categories"
           actionLabel="Edit ›"
           onAction={onOpenCategories}
-          colors={colors}
+          colors={{ text: colors.text, primary: colors.primary }}
         />
-        {summary.categorySummaries.map((cat, idx) => {
-          const semType = cat.isExceeded
-            ? 'OVER'
-            : cat.isWarning
-            ? 'WARNING'
-            : 'ON_TRACK';
-          const barColor = cat.isExceeded
-            ? colors.expense
-            : cat.isWarning
-            ? colors.warning
-            : colors.income;
-          return (
-            <View
-              key={cat.id}
-              style={[styles.catRow, idx > 0 && styles.catDivider]}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.catName}>{cat.name}</Text>
-                <SemanticBadge type={semType} label={`${cat.percentageUsed}%`} colors={colors} />
+        <View style={styles.catList}>
+          {summary.categorySummaries.map((cat, idx) => {
+            const color = bucketColor(cat.bucket);
+            const showAttention = cat.isExceeded || cat.isWarning;
+            return (
+              <View
+                key={cat.id}
+                style={[
+                  styles.catRow,
+                  idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+                ]}>
+                <View style={styles.rowBetween}>
+                  <View style={styles.dotLabel}>
+                    <View style={[styles.dot, { backgroundColor: color }]} />
+                    <Text style={[type.body, { color: colors.text, fontFamily: font.semibold }]}>
+                      {cat.name}
+                    </Text>
+                  </View>
+                  {showAttention ? (
+                    <SemanticBadge
+                      type={cat.isExceeded ? 'OVER' : 'WARNING'}
+                      label={cat.isExceeded ? 'Over' : `${cat.percentageUsed}%`}
+                      colors={colors}
+                    />
+                  ) : (
+                    <Text style={[type.caption, { color: colors.textMuted }]}>
+                      {cat.percentageUsed}%
+                    </Text>
+                  )}
+                </View>
+
+                <ProgressTrack
+                  percent={cat.percentageUsed}
+                  color={cat.isExceeded ? colors.expense : color}
+                  trackColor={colors.surfaceAlt}
+                />
+
+                <View style={styles.rowBetween}>
+                  <View style={styles.amountInline}>
+                    <MoneyText
+                      paise={cat.spentPaise}
+                      masked={isPrivacy}
+                      showPaise={false}
+                      style={[type.caption, { color: colors.text, fontFamily: font.semibold }]}
+                    />
+                    <Text style={[type.caption, { color: colors.textMuted }]}> / </Text>
+                    <MoneyText
+                      paise={cat.budgetedPaise}
+                      masked={isPrivacy}
+                      showPaise={false}
+                      style={[type.caption, { color: colors.textMuted }]}
+                    />
+                  </View>
+                  <View style={styles.amountInline}>
+                    <Text
+                      style={[
+                        type.caption,
+                        { color: cat.remainingPaise >= 0 ? colors.income : colors.expense },
+                      ]}>
+                      {cat.remainingPaise >= 0 ? 'Left ' : 'Over '}
+                    </Text>
+                    <MoneyText
+                      paise={Math.abs(cat.remainingPaise)}
+                      masked={isPrivacy}
+                      showPaise={false}
+                      style={[
+                        type.caption,
+                        {
+                          color: cat.remainingPaise >= 0 ? colors.income : colors.expense,
+                          fontFamily: font.bold,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
               </View>
-              <ProgressTrack
-                percent={cat.percentageUsed}
-                color={barColor}
-                trackColor={colors.surfaceContainerHigh}
-              />
-              <View style={styles.rowBetween}>
-                <Text style={styles.catSub}>
-                  {mask(cat.spentPaise)} / {mask(cat.budgetedPaise)}
-                </Text>
-                <Text
-                  style={[
-                    styles.catSub,
-                    { color: cat.remainingPaise >= 0 ? colors.income : colors.expense },
-                  ]}>
-                  {cat.remainingPaise >= 0 ? 'Left: ' : 'Over: '}
-                  {mask(Math.abs(cat.remainingPaise))}
-                </Text>
-              </View>
-            </View>
-          );
-        })}
-      </View>
+            );
+          })}
+        </View>
+      </Card>
     </ScrollView>
   );
 }
 
-const createStyles = colors =>
+const createStyles = (colors, radius, space, font) =>
   StyleSheet.create({
     flex1: { flex: 1, paddingRight: 8 },
-    container: { flex: 1, backgroundColor: colors.background },
-    content: { padding: Spacing.md, paddingBottom: 96, gap: Spacing.md },
+    container: { flex: 1, backgroundColor: colors.bg },
+    content: { padding: space.lg, paddingBottom: TAB_BAR_SPACE, gap: space.lg },
     header: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
     },
-    title: { color: colors.text, fontSize: 22, fontWeight: '800' },
-    sub: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
     pillBtn: {
-      backgroundColor: colors.surfaceContainer,
-      borderWidth: 1,
-      borderColor: colors.outline,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
       paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: Radius.pill,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
     },
-    pillBtnText: { color: colors.text, fontSize: 12, fontWeight: '700' },
+    pillBtnText: { color: colors.text, fontSize: 12.5, fontFamily: font.bold },
+    ringsRow: { flexDirection: 'row', justifyContent: 'space-between' },
+    ringCol: { alignItems: 'center', flex: 1 },
     closeCard: {
-      backgroundColor: colors.primaryContainer,
-      borderRadius: Radius.lg,
-      padding: Spacing.md,
+      backgroundColor: colors.primarySoft,
+      borderRadius: radius.lg,
+      padding: space.lg,
       flexDirection: 'row',
       alignItems: 'center',
     },
-    closeTitle: { color: colors.onPrimaryContainer, fontSize: 15, fontWeight: '800' },
-    closeSub: { color: colors.onPrimaryContainer, fontSize: 12, marginTop: 2 },
-    closeArrow: { color: colors.onPrimaryContainer, fontSize: 22, fontWeight: '700' },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: Radius.lg,
-      padding: Spacing.md,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      gap: Spacing.sm,
-    },
-    bucketRow: { gap: 4 },
+    closeTitle: { color: colors.primary, fontSize: 15, fontFamily: font.bold },
+    closeSub: { color: colors.textMuted, fontSize: 12.5, fontFamily: font.medium, marginTop: 2 },
+    closeArrow: { color: colors.primary, fontSize: 22, fontFamily: font.bold },
+    catList: { marginTop: space.sm },
+    catRow: { gap: 7, paddingVertical: 10 },
     rowBetween: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
     },
-    bucketLabel: { color: colors.text, fontSize: 13, fontWeight: '700' },
-    bucketMeta: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
-    catRow: { gap: 5, paddingVertical: 6 },
-    catDivider: { borderTopWidth: 1, borderTopColor: colors.outline },
-    catName: { color: colors.text, fontSize: 14, fontWeight: '700' },
-    catSub: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
+    dotLabel: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    dot: { width: 8, height: 8, borderRadius: 4 },
+    amountInline: { flexDirection: 'row', alignItems: 'center' },
   });

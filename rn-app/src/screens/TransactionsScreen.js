@@ -5,14 +5,20 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useColorScheme,
   View,
 } from 'react-native';
-import { EmptyState, SemanticBadge } from '../components';
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  FileSpreadsheet,
+} from 'lucide-react-native';
+import { EmptyState } from '../components';
 import { DEFAULT_CATEGORIES } from '../data/referenceCategories';
-import { DarkColors, LightColors, Radius, Spacing } from '../theme/colors';
+import Card from '../ui/Card';
+import MoneyText from '../ui/MoneyText';
+import { TAB_BAR_SPACE, useTheme } from '../ui/theme';
 import { formatIstDate } from '../utils/istDate';
-import { formatPaiseToRupees } from '../utils/moneyFormatter';
 
 export default function TransactionsScreen({
   transactions = [],
@@ -23,9 +29,11 @@ export default function TransactionsScreen({
   onOpenPendingInbox,
   onOpenStatementImport,
 }) {
-  const scheme = useColorScheme();
-  const colors = scheme === 'dark' ? DarkColors : LightColors;
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, radius, space, type, font } = useTheme();
+  const styles = useMemo(
+    () => createStyles(colors, radius, space, font),
+    [colors, radius, space, font],
+  );
 
   const [query, setQuery] = useState('');
   const [filterKind, setFilterKind] = useState('ALL');
@@ -60,8 +68,9 @@ export default function TransactionsScreen({
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Activity</Text>
+        <Text style={[type.title, { color: colors.text }]}>Activity</Text>
         <Pressable style={styles.importBtn} onPress={onOpenStatementImport}>
+          <FileSpreadsheet size={14} color={colors.text} />
           <Text style={styles.importBtnText}>Import CSV</Text>
         </Pressable>
       </View>
@@ -69,9 +78,9 @@ export default function TransactionsScreen({
       {pendingCount > 0 && (
         <Pressable style={styles.pendingBanner} onPress={onOpenPendingInbox}>
           <Text style={styles.pendingText}>
-            {pendingCount} pending item{pendingCount > 1 ? 's' : ''} need categorization
+            {pendingCount} pending item{pendingCount > 1 ? 's' : ''} need review
           </Text>
-          <Text style={styles.pendingLink}>Triage ›</Text>
+          <Text style={styles.pendingLink}>Review ›</Text>
         </Pressable>
       )}
 
@@ -86,9 +95,9 @@ export default function TransactionsScreen({
       <View style={styles.filterRow}>
         {[
           { key: 'ALL', label: 'All' },
-          { key: 'EXPENSE', label: '↗ Expenses' },
-          { key: 'INCOME', label: '↙ Income' },
-          { key: 'TRANSFER', label: '⇄ Transfers' },
+          { key: 'EXPENSE', label: 'Expenses' },
+          { key: 'INCOME', label: 'Income' },
+          { key: 'TRANSFER', label: 'Transfers' },
         ].map(f => (
           <Pressable
             key={f.key}
@@ -105,70 +114,75 @@ export default function TransactionsScreen({
         data={filtered}
         keyExtractor={item => String(item.id)}
         contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
         ListEmptyComponent={
-          <EmptyState
-            icon="⇄"
-            title="No matching activity"
-            subtitle="Record a transaction or import a CSV statement to populate your ledger."
-            actionLabel="Log Transaction"
-            onAction={onOpenManualEntry}
-            colors={colors}
-          />
+          <Card>
+            <EmptyState
+              icon="⇄"
+              title="No activity yet"
+              subtitle="Tap + to log an expense, income, or transfer, or import a CSV statement."
+              actionLabel="Log Entry"
+              onAction={onOpenManualEntry}
+              colors={{
+                text: colors.text,
+                textMuted: colors.textMuted,
+                primary: colors.primary,
+                onPrimary: colors.onPrimary,
+                surfaceContainer: colors.surfaceAlt,
+              }}
+            />
+          </Card>
         }
         renderItem={({ item }) => {
-          const semType =
-            item.kind === 'TRANSFER'
-              ? 'TRANSFER'
-              : item.direction === 'IN' || item.kind === 'INCOME'
-              ? 'INCOME'
-              : 'EXPENSE';
+          const isTransfer = item.kind === 'TRANSFER';
+          const isIncome = item.direction === 'IN' || item.kind === 'INCOME';
+          const badgeBg = isTransfer
+            ? colors.transferSoft
+            : isIncome
+            ? colors.incomeSoft
+            : colors.expenseSoft;
+          const badgeFg = isTransfer
+            ? colors.transfer
+            : isIncome
+            ? colors.income
+            : colors.expense;
+
           const dateStr = formatIstDate(item.occurredAt || item.createdAt);
-          const accText =
-            item.kind === 'TRANSFER'
-              ? `${accountMap[item.accountId] || 'From'} → ${accountMap[item.toAccountId] || 'To'}`
-              : accountMap[item.accountId] || 'Account';
-          const catText =
-            item.kind === 'TRANSFER'
-              ? 'Transfer'
-              : item.status === 'PENDING'
-              ? 'Pending'
-              : categoryMap[item.categoryId] || (semType === 'INCOME' ? 'Income' : 'Uncategorized');
+          const accText = isTransfer
+            ? `${accountMap[item.accountId] || 'From'} → ${accountMap[item.toAccountId] || 'To'}`
+            : accountMap[item.accountId] || 'Account';
+          const catText = isTransfer
+            ? 'Transfer'
+            : item.status === 'PENDING'
+            ? 'Needs review'
+            : categoryMap[item.categoryId] || (isIncome ? 'Income' : 'Other');
 
           return (
-            <View style={styles.txCard}>
+            <Card padded={false} style={styles.txCard}>
+              <View style={[styles.avatar, { backgroundColor: badgeBg }]}>
+                {isTransfer ? (
+                  <ArrowLeftRight size={17} color={badgeFg} />
+                ) : isIncome ? (
+                  <ArrowDownLeft size={17} color={badgeFg} />
+                ) : (
+                  <ArrowUpRight size={17} color={badgeFg} />
+                )}
+              </View>
               <View style={styles.txLeft}>
-                <Text style={styles.txMerchant}>{item.merchant || 'Transaction'}</Text>
-                <Text style={styles.txSub}>
+                <Text style={[type.body, { color: colors.text, fontFamily: font.semibold }]}>
+                  {item.merchant || 'Transaction'}
+                </Text>
+                <Text style={[type.caption, { color: colors.textMuted }]}>
                   {catText} · {accText} · {dateStr}
                 </Text>
               </View>
-              <View style={styles.txRight}>
-                <SemanticBadge type={semType} colors={colors} />
-                <Text
-                  style={[
-                    styles.txAmount,
-                    {
-                      color:
-                        semType === 'INCOME'
-                          ? colors.income
-                          : semType === 'TRANSFER'
-                          ? colors.transfer
-                          : colors.expense,
-                    },
-                  ]}>
-                  {isPrivacy
-                    ? '₹ ••••'
-                    : formatPaiseToRupees(
-                        semType === 'INCOME'
-                          ? item.amountPaise
-                          : semType === 'TRANSFER'
-                          ? item.amountPaise
-                          : -item.amountPaise,
-                        { showSign: semType !== 'TRANSFER' },
-                      )}
-                </Text>
-              </View>
-            </View>
+              <MoneyText
+                paise={isIncome ? item.amountPaise : isTransfer ? item.amountPaise : -item.amountPaise}
+                showSign={!isTransfer}
+                masked={isPrivacy}
+                style={[type.body, { color: badgeFg, fontFamily: font.bold }]}
+              />
+            </Card>
           );
         }}
       />
@@ -176,67 +190,65 @@ export default function TransactionsScreen({
   );
 }
 
-const createStyles = colors =>
+const createStyles = (colors, radius, space, font) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.background, padding: Spacing.md, gap: Spacing.sm },
+    container: { flex: 1, backgroundColor: colors.bg, padding: space.lg, gap: space.md },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    title: { color: colors.text, fontSize: 22, fontWeight: '800' },
     importBtn: {
-      backgroundColor: colors.surfaceContainer,
-      borderWidth: 1,
-      borderColor: colors.outline,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
       paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: Radius.pill,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
     },
-    importBtnText: { color: colors.text, fontSize: 12, fontWeight: '700' },
+    importBtnText: { color: colors.text, fontSize: 12.5, fontFamily: font.bold },
     pendingBanner: {
-      backgroundColor: colors.warningContainer,
-      borderRadius: Radius.md,
-      paddingHorizontal: Spacing.md,
-      paddingVertical: Spacing.xs,
+      backgroundColor: colors.warningSoft,
+      borderRadius: radius.md,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.sm,
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
     },
-    pendingText: { color: colors.text, fontSize: 13, fontWeight: '700' },
-    pendingLink: { color: colors.warning, fontSize: 13, fontWeight: '800' },
+    pendingText: { color: colors.text, fontSize: 13, fontFamily: font.bold },
+    pendingLink: { color: colors.warning, fontSize: 13, fontFamily: font.extrabold },
     search: {
       backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      borderRadius: Radius.md,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
+      borderRadius: radius.md,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
       color: colors.text,
       fontSize: 14,
+      fontFamily: font.medium,
     },
-    filterRow: { flexDirection: 'row', gap: Spacing.xs, flexWrap: 'wrap' },
+    filterRow: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
     filterChip: {
-      paddingHorizontal: 11,
-      paddingVertical: 6,
-      borderRadius: Radius.pill,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: radius.pill,
       backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.outline,
     },
-    filterActive: { backgroundColor: colors.primaryContainer, borderColor: colors.primary },
-    filterText: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
-    filterTextActive: { color: colors.onPrimaryContainer },
-    listContent: { gap: Spacing.xs, paddingBottom: 96 },
+    filterActive: { backgroundColor: colors.primarySoft },
+    filterText: { color: colors.textMuted, fontSize: 12.5, fontFamily: font.semibold },
+    filterTextActive: { color: colors.primary, fontFamily: font.bold },
+    listContent: { gap: space.sm, paddingBottom: TAB_BAR_SPACE },
     txCard: {
-      backgroundColor: colors.surface,
-      borderRadius: Radius.lg,
-      padding: Spacing.md,
-      borderWidth: 1,
-      borderColor: colors.outline,
+      padding: space.md,
       flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
+      gap: space.md,
+    },
+    avatar: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     txLeft: { flex: 1, paddingRight: 8, gap: 2 },
-    txMerchant: { color: colors.text, fontSize: 15, fontWeight: '700' },
-    txSub: { color: colors.textMuted, fontSize: 12 },
-    txRight: { alignItems: 'flex-end', gap: 3 },
-    txAmount: { fontSize: 14, fontWeight: '800' },
   });
