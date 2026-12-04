@@ -213,7 +213,7 @@ export default function AccountsScreen({
             />
 
             <Text style={styles.label}>
-              {type === AccountType.CREDIT_CARD ? 'Current Outstanding (₹)' : 'Opening Balance (₹)'}
+              {accountType === AccountType.CREDIT_CARD ? 'Current Outstanding (₹)' : 'Opening Balance (₹)'}
             </Text>
             <TextInput
               style={styles.input}

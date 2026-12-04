@@ -1,4 +1,5 @@
 import { computeAccountBalances, computeMonthlySummary, computeNetWorth } from '../src/utils/budgetCalculator';
+import { calculateBucketRebalance, getBucketTargetPaise } from '../src/utils/bucketRebalanceCalculator';
 import { getIstDateParts } from '../src/utils/istDate';
 import { formatPaiseToRupees, parseRupeesToPaise } from '../src/utils/moneyFormatter';
 
@@ -43,5 +44,35 @@ describe('TapLedger JS core logic', () => {
       transactions: txs,
     });
     expect(summary.totalSpentPaise).toBe(500_00);
+  });
+
+  test('auto-aligns flexible categories while protecting pinned fixed bills', () => {
+    const needsLimit = getBucketTargetPaise(100000_00, 'NEEDS'); // 50,000.00
+    expect(needsLimit).toBe(50000_00);
+
+    const res = calculateBucketRebalance({
+      targetBucketLimitPaise: needsLimit,
+      targetCategoryAllocationPaise: 10000_00,
+      existingCategories: [
+        { categoryId: 2, currentAllocationPaise: 20000_00, spentPaise: 0, isPinned: true },
+        { categoryId: 1, currentAllocationPaise: 12000_00, spentPaise: 4000_00, isPinned: false },
+        { categoryId: 3, currentAllocationPaise: 8000_00, spentPaise: 1000_00, isPinned: false },
+      ],
+    });
+    expect(res.success).toBe(true);
+    expect(res.adjustments[2]).toBe(20000_00); // Pinned category untouched
+    expect(res.adjustments[1] + res.adjustments[3]).toBe(20000_00); // Remaining 20,000
+    expect(res.adjustments[1]).toBeGreaterThanOrEqual(4000_00);
+    expect(res.adjustments[3]).toBeGreaterThanOrEqual(1000_00);
+
+    const overflow = calculateBucketRebalance({
+      targetBucketLimitPaise: needsLimit,
+      targetCategoryAllocationPaise: 35000_00,
+      existingCategories: [
+        { categoryId: 2, currentAllocationPaise: 20000_00, spentPaise: 0, isPinned: true },
+      ],
+    });
+    expect(overflow.success).toBe(false);
+    expect(overflow.errorMessage).toContain('Fixed/pinned bills');
   });
 });

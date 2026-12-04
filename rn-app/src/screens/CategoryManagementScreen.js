@@ -4,12 +4,14 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   useColorScheme,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pin, PinOff } from 'lucide-react-native';
 import { EmptyState, ModalHeader } from '../components';
 import { AdvancePolicy, BudgetBucket } from '../data/referenceCategories';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
@@ -18,6 +20,13 @@ import {
   CategoryIcon,
   resolveCategoryIconKey,
 } from '../ui/CategoryIcon';
+import {
+  calculateBucketRebalance,
+  getBucketTargetPaise,
+} from '../utils/bucketRebalanceCalculator';
+import { triggerLightHaptic } from '../utils/haptics';
+import { getIstDateParts, getIstTodayParts } from '../utils/istDate';
+import { formatPaiseToRupees, parseRupeesToPaise } from '../utils/moneyFormatter';
 
 const BUCKETS = [BudgetBucket.NEEDS, BudgetBucket.WANTS, BudgetBucket.SAVINGS];
 const POLICIES = [
@@ -29,6 +38,9 @@ const POLICIES = [
 export default function CategoryManagementScreen({
   visible,
   categories = [],
+  allocations = {},
+  incomePaise = 0,
+  transactions = [],
   onClose,
   onAddCategory,
   onUpdateCategory,
@@ -43,7 +55,25 @@ export default function CategoryManagementScreen({
   const [bucketInput, setBucketInput] = useState(BudgetBucket.NEEDS);
   const [policyInput, setPolicyInput] = useState(AdvancePolicy.CARRY_TO_ADVANCE);
   const [iconInput, setIconInput] = useState(null);
+  const [budgetInput, setBudgetInput] = useState('0');
+  const [isPinnedInput, setIsPinnedInput] = useState(false);
+  const [autoAlignInput, setAutoAlignInput] = useState(true);
   const [error, setError] = useState(null);
+
+  const spentByCategory = useMemo(() => {
+    const today = getIstTodayParts();
+    const map = {};
+    for (const tx of transactions) {
+      if (tx.kind !== 'EXPENSE' || tx.status === 'PENDING' || tx.status === 'IGNORED' || !tx.categoryId) {
+        continue;
+      }
+      const p = getIstDateParts(tx.occurredAt || tx.createdAt);
+      if (p.year === today.year && p.month === today.month) {
+        map[tx.categoryId] = (map[tx.categoryId] || 0) + (tx.amountPaise || 0);
+      }
+    }
+    return map;
+  }, [transactions]);
 
   const visibleCategories = useMemo(
     () =>
@@ -59,6 +89,9 @@ export default function CategoryManagementScreen({
     setBucketInput(BudgetBucket.NEEDS);
     setPolicyInput(AdvancePolicy.CARRY_TO_ADVANCE);
     setIconInput(null);
+    setBudgetInput('0');
+    setIsPinnedInput(false);
+    setAutoAlignInput(incomePaise > 0);
     setError(null);
   };
 
@@ -68,45 +101,91 @@ export default function CategoryManagementScreen({
     setBucketInput(cat.bucket || BudgetBucket.NEEDS);
     setPolicyInput(cat.advancePolicy || AdvancePolicy.CARRY_TO_ADVANCE);
     setIconInput(cat.icon || resolveCategoryIconKey(cat));
+    const currentRupees = Math.round((allocations[cat.id] || 0) / 100);
+    setBudgetInput(String(currentRupees));
+    setIsPinnedInput(Boolean(cat.isPinned));
+    setAutoAlignInput(false);
     setError(null);
   };
 
   const handleSave = async () => {
-    const trimmed = nameInput.trim();
-    if (!trimmed) {
-      setError('Category name is required');
-      return;
-    }
-    const duplicate = categories.some(
-      c =>
-        c.id !== editingCat?.id &&
-        c.name.trim().toLowerCase() === trimmed.toLowerCase(),
-    );
-    if (duplicate) {
-      setError('A category with this name already exists');
-      return;
-    }
+    try {
+      const trimmed = nameInput.trim();
+      if (!trimmed) {
+        setError('Category name is required');
+        return;
+      }
+      const duplicate = categories.some(
+        c =>
+          c.id !== editingCat?.id &&
+          c.name.trim().toLowerCase() === trimmed.toLowerCase(),
+      );
+      if (duplicate) {
+        setError('A category with this name already exists');
+        return;
+      }
 
-    const resolvedIcon =
-      iconInput ||
-      resolveCategoryIconKey({ name: trimmed, bucket: bucketInput });
+      const allocationPaise = parseRupeesToPaise(budgetInput || '0', true);
+      let rebalanceAdjustments = {};
 
-    if (editingCat?.id == null) {
-      await onAddCategory({
-        name: trimmed,
-        bucket: bucketInput,
-        icon: resolvedIcon,
-        advancePolicy: policyInput,
-      });
-    } else {
-      await onUpdateCategory(editingCat.id, {
-        name: trimmed,
-        bucket: bucketInput,
-        icon: resolvedIcon,
-        advancePolicy: policyInput,
-      });
+      if (autoAlignInput && incomePaise > 0) {
+        const targetBucketLimitPaise = getBucketTargetPaise(incomePaise, bucketInput);
+        const existingInBucket = categories
+          .filter(
+            c =>
+              c.isActive !== false &&
+              c.bucket === bucketInput &&
+              c.id !== editingCat?.id,
+          )
+          .map(c => ({
+            categoryId: c.id,
+            currentAllocationPaise: allocations[c.id] || 0,
+            spentPaise: spentByCategory[c.id] || 0,
+            isPinned: Boolean(c.isPinned),
+          }));
+
+        const rebalanceResult = calculateBucketRebalance({
+          targetBucketLimitPaise,
+          targetCategoryAllocationPaise: allocationPaise,
+          existingCategories: existingInBucket,
+        });
+        if (!rebalanceResult.success) {
+          setError(rebalanceResult.errorMessage || 'Cannot auto-align bucket');
+          return;
+        }
+        rebalanceAdjustments = rebalanceResult.adjustments;
+      }
+
+      const resolvedIcon =
+        iconInput ||
+        resolveCategoryIconKey({ name: trimmed, bucket: bucketInput });
+
+      if (editingCat?.id == null) {
+        await onAddCategory({
+          name: trimmed,
+          bucket: bucketInput,
+          icon: resolvedIcon,
+          isPinned: isPinnedInput,
+          allocationPaise,
+          rebalanceAdjustments,
+          advancePolicy: policyInput,
+        });
+      } else {
+        await onUpdateCategory(editingCat.id, {
+          name: trimmed,
+          bucket: bucketInput,
+          icon: resolvedIcon,
+          isPinned: isPinnedInput,
+          allocationPaise,
+          rebalanceAdjustments,
+          advancePolicy: policyInput,
+        });
+      }
+      triggerLightHaptic();
+      setEditingCat(null);
+    } catch (err) {
+      setError(err.message || 'Invalid category details');
     }
-    setEditingCat(null);
   };
 
   const bucketColor = bucket => {
@@ -186,33 +265,62 @@ export default function CategoryManagementScreen({
                             {cat.bucket}
                           </Text>
                         </View>
+                        {cat.isPinned ? (
+                          <View
+                            style={[
+                              styles.bucketBadge,
+                              { borderColor: colors.warning, backgroundColor: colors.warningContainer },
+                            ]}>
+                            <Text
+                              style={[
+                                styles.bucketBadgeText,
+                                { color: colors.warning },
+                              ]}>
+                              FIXED
+                            </Text>
+                          </View>
+                        ) : null}
                       </View>
                       <Text style={styles.catSub}>
-                        {policyLabel} · Tap to edit
+                        {formatPaiseToRupees(allocations[cat.id] || 0)} · {policyLabel}
                       </Text>
                     </View>
                   </Pressable>
 
-                  <Pressable
-                    style={styles.archiveBtn}
-                    onPress={() =>
-                      onUpdateCategory(cat.id, {
-                        isActive: cat.isActive === false,
-                      })
-                    }>
-                    <Text
-                      style={[
-                        styles.archiveBtnText,
-                        {
-                          color:
-                            cat.isActive === false
-                              ? colors.income
-                              : colors.expense,
-                        },
-                      ]}>
-                      {cat.isActive === false ? 'Restore' : 'Archive'}
-                    </Text>
-                  </Pressable>
+                  <View style={styles.cardActions}>
+                    <Pressable
+                      style={styles.pinBtn}
+                      hitSlop={6}
+                      onPress={() =>
+                        onUpdateCategory(cat.id, { isPinned: !cat.isPinned })
+                      }>
+                      {cat.isPinned ? (
+                        <Pin size={15} color={colors.warning} />
+                      ) : (
+                        <PinOff size={15} color={colors.textMuted} />
+                      )}
+                    </Pressable>
+                    <Pressable
+                      style={styles.archiveBtn}
+                      onPress={() =>
+                        onUpdateCategory(cat.id, {
+                          isActive: cat.isActive === false,
+                        })
+                      }>
+                      <Text
+                        style={[
+                          styles.archiveBtnText,
+                          {
+                            color:
+                              cat.isActive === false
+                                ? colors.income
+                                : colors.expense,
+                          },
+                        ]}>
+                        {cat.isActive === false ? 'Restore' : 'Archive'}
+                      </Text>
+                    </Pressable>
+                  </View>
                 </View>
               );
             })
@@ -237,7 +345,7 @@ export default function CategoryManagementScreen({
               </Pressable>
             </View>
 
-            <View style={styles.formBody}>
+            <ScrollView contentContainerStyle={styles.formBody} keyboardShouldPersistTaps="handled">
               <Text style={styles.label}>Category Name</Text>
               <TextInput
                 style={styles.input}
@@ -326,8 +434,56 @@ export default function CategoryManagementScreen({
                 })}
               </View>
 
+              <Text style={styles.label}>Monthly Budget (₹)</Text>
+              <TextInput
+                style={styles.input}
+                value={budgetInput}
+                onChangeText={t => {
+                  setBudgetInput(t);
+                  setError(null);
+                }}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                placeholderTextColor={colors.textMuted}
+              />
+
+              <View style={styles.toggleCard}>
+                <View style={styles.toggleTextCol}>
+                  <Text style={styles.toggleTitle}>Pin as Fixed Bill</Text>
+                  <Text style={styles.toggleSub}>
+                    Protects this budget from being trimmed during 50/30/20 auto-align.
+                  </Text>
+                </View>
+                <Switch
+                  value={isPinnedInput}
+                  onValueChange={setIsPinnedInput}
+                  trackColor={{ false: colors.outline, true: colors.warningContainer }}
+                  thumbColor={isPinnedInput ? colors.warning : colors.textMuted}
+                />
+              </View>
+
+              {incomePaise > 0 ? (
+                <View style={styles.toggleCard}>
+                  <View style={styles.toggleTextCol}>
+                    <Text style={styles.toggleTitle}>Auto-Align to 50/30/20 Split</Text>
+                    <Text style={styles.toggleSub}>
+                      Rebalances flexible categories in {bucketInput} to match your monthly split.
+                    </Text>
+                  </View>
+                  <Switch
+                    value={autoAlignInput}
+                    onValueChange={v => {
+                      setAutoAlignInput(v);
+                      setError(null);
+                    }}
+                    trackColor={{ false: colors.outline, true: colors.primaryContainer }}
+                    thumbColor={autoAlignInput ? colors.primary : colors.textMuted}
+                  />
+                </View>
+              ) : null}
+
               {error ? <Text style={styles.error}>{error}</Text> : null}
-            </View>
+            </ScrollView>
           </SafeAreaView>
         </Modal>
       </SafeAreaView>
@@ -420,6 +576,12 @@ const createStyles = colors =>
     },
     bucketBadgeText: { fontSize: 10, fontWeight: '800' },
     catSub: { color: colors.textMuted, fontSize: 12 },
+    cardActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    pinBtn: {
+      padding: 7,
+      borderRadius: 8,
+      backgroundColor: colors.surfaceContainer,
+    },
     archiveBtn: {
       paddingHorizontal: 10,
       paddingVertical: 6,
@@ -457,4 +619,20 @@ const createStyles = colors =>
     chipText: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
     chipTextActive: { color: colors.onPrimaryContainer },
     error: { color: colors.expense, fontSize: 13, fontWeight: '600', marginTop: 6 },
+    toggleCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      gap: 10,
+      marginTop: 4,
+    },
+    toggleTextCol: { flex: 1, gap: 2 },
+    toggleTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
+    toggleSub: { color: colors.textMuted, fontSize: 11.5 },
   });

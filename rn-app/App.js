@@ -403,6 +403,9 @@ export default function App() {
         <CategoryManagementScreen
           visible={showCategories}
           categories={ledgerState.categories}
+          allocations={ledgerState.allocations}
+          incomePaise={ledgerState.incomePaise}
+          transactions={ledgerState.transactions}
           onClose={() => setShowCategories(false)}
           onAddCategory={handleAddCategory}
           onUpdateCategory={handleUpdateCategory}

@@ -286,6 +286,9 @@ export async function addCategoryToLedger({
   name,
   bucket,
   icon,
+  isPinned = false,
+  allocationPaise = 0,
+  rebalanceAdjustments = {},
   advancePolicy = AdvancePolicy.CARRY_TO_ADVANCE,
 }) {
   const current = await loadLedgerState();
@@ -298,6 +301,7 @@ export async function addCategoryToLedger({
     id: nextId,
     name: name.trim(),
     bucket,
+    isPinned: Boolean(isPinned),
     ...(icon ? { icon } : {}),
     advancePolicy,
     sortOrder: nextOrder,
@@ -308,7 +312,8 @@ export async function addCategoryToLedger({
     categories: [...current.categories, newCategory],
     allocations: {
       ...current.allocations,
-      [nextId]: current.allocations[nextId] || 0,
+      ...rebalanceAdjustments,
+      [nextId]: allocationPaise || current.allocations[nextId] || 0,
     },
   });
 }
@@ -316,11 +321,20 @@ export async function addCategoryToLedger({
 export async function updateCategoryInLedger(categoryId, patch) {
   const current = await loadLedgerState();
   if (!current) return null;
+  const { allocationPaise, rebalanceAdjustments, ...catPatch } = patch || {};
+  const nextAllocations = {
+    ...current.allocations,
+    ...(rebalanceAdjustments || {}),
+  };
+  if (allocationPaise !== undefined) {
+    nextAllocations[categoryId] = allocationPaise;
+  }
   return saveLedgerState({
     ...current,
     categories: current.categories.map(c =>
-      c.id === categoryId ? { ...c, ...patch } : c,
+      c.id === categoryId ? { ...c, ...catPatch } : c,
     ),
+    allocations: nextAllocations,
   });
 }
 
