@@ -13,6 +13,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState, ModalHeader } from '../components';
 import { AdvancePolicy, BudgetBucket } from '../data/referenceCategories';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
+import {
+  CATEGORY_ICON_OPTIONS,
+  CategoryIcon,
+  resolveCategoryIconKey,
+} from '../ui/CategoryIcon';
 
 const BUCKETS = [BudgetBucket.NEEDS, BudgetBucket.WANTS, BudgetBucket.SAVINGS];
 const POLICIES = [
@@ -37,6 +42,7 @@ export default function CategoryManagementScreen({
   const [nameInput, setNameInput] = useState('');
   const [bucketInput, setBucketInput] = useState(BudgetBucket.NEEDS);
   const [policyInput, setPolicyInput] = useState(AdvancePolicy.CARRY_TO_ADVANCE);
+  const [iconInput, setIconInput] = useState(null);
   const [error, setError] = useState(null);
 
   const visibleCategories = useMemo(
@@ -52,6 +58,7 @@ export default function CategoryManagementScreen({
     setNameInput('');
     setBucketInput(BudgetBucket.NEEDS);
     setPolicyInput(AdvancePolicy.CARRY_TO_ADVANCE);
+    setIconInput(null);
     setError(null);
   };
 
@@ -60,6 +67,7 @@ export default function CategoryManagementScreen({
     setNameInput(cat.name);
     setBucketInput(cat.bucket || BudgetBucket.NEEDS);
     setPolicyInput(cat.advancePolicy || AdvancePolicy.CARRY_TO_ADVANCE);
+    setIconInput(cat.icon || resolveCategoryIconKey(cat));
     setError(null);
   };
 
@@ -79,16 +87,22 @@ export default function CategoryManagementScreen({
       return;
     }
 
+    const resolvedIcon =
+      iconInput ||
+      resolveCategoryIconKey({ name: trimmed, bucket: bucketInput });
+
     if (editingCat?.id == null) {
       await onAddCategory({
         name: trimmed,
         bucket: bucketInput,
+        icon: resolvedIcon,
         advancePolicy: policyInput,
       });
     } else {
       await onUpdateCategory(editingCat.id, {
         name: trimmed,
         bucket: bucketInput,
+        icon: resolvedIcon,
         advancePolicy: policyInput,
       });
     }
@@ -155,25 +169,28 @@ export default function CategoryManagementScreen({
                   <Pressable
                     style={styles.catLeft}
                     onPress={() => openEditModal(cat)}>
-                    <View style={styles.catTitleRow}>
-                      <Text style={styles.catName}>{cat.name}</Text>
-                      <View
-                        style={[
-                          styles.bucketBadge,
-                          { borderColor: bucketColor(cat.bucket) },
-                        ]}>
-                        <Text
+                    <CategoryIcon category={cat} size={38} />
+                    <View style={styles.catInfo}>
+                      <View style={styles.catTitleRow}>
+                        <Text style={styles.catName}>{cat.name}</Text>
+                        <View
                           style={[
-                            styles.bucketBadgeText,
-                            { color: bucketColor(cat.bucket) },
+                            styles.bucketBadge,
+                            { borderColor: bucketColor(cat.bucket) },
                           ]}>
-                          {cat.bucket}
-                        </Text>
+                          <Text
+                            style={[
+                              styles.bucketBadgeText,
+                              { color: bucketColor(cat.bucket) },
+                            ]}>
+                            {cat.bucket}
+                          </Text>
+                        </View>
                       </View>
+                      <Text style={styles.catSub}>
+                        {policyLabel} · Tap to edit
+                      </Text>
                     </View>
-                    <Text style={styles.catSub}>
-                      {policyLabel} · Tap to edit
-                    </Text>
                   </Pressable>
 
                   <Pressable
@@ -232,6 +249,40 @@ export default function CategoryManagementScreen({
                 placeholder="e.g. Health & Fitness"
                 placeholderTextColor={colors.textMuted}
               />
+
+              <Text style={styles.label}>Icon</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.iconStrip}
+                contentContainerStyle={styles.iconStripContent}>
+                {CATEGORY_ICON_OPTIONS.map(opt => {
+                  const effectiveKey =
+                    iconInput ||
+                    resolveCategoryIconKey({ name: nameInput, bucket: bucketInput });
+                  const active = effectiveKey === opt.key;
+                  return (
+                    <Pressable
+                      key={opt.key}
+                      style={[styles.iconOption, active && styles.iconOptionActive]}
+                      onPress={() => setIconInput(opt.key)}>
+                      <CategoryIcon
+                        iconKey={opt.key}
+                        category={{ bucket: bucketInput }}
+                        size={36}
+                      />
+                      <Text
+                        style={[
+                          styles.iconOptionLabel,
+                          active && styles.iconOptionLabelActive,
+                        ]}
+                        numberOfLines={1}>
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
 
               <Text style={styles.label}>50 / 30 / 20 Bucket</Text>
               <View style={styles.chipRow}>
@@ -332,7 +383,33 @@ const createStyles = colors =>
       justifyContent: 'space-between',
       alignItems: 'center',
     },
-    catLeft: { flex: 1, paddingRight: 8, gap: 4 },
+    catLeft: {
+      flex: 1,
+      paddingRight: 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    catInfo: { flex: 1, gap: 4 },
+    iconStrip: { flexGrow: 0 },
+    iconStripContent: { gap: 8, paddingVertical: 4 },
+    iconOption: {
+      alignItems: 'center',
+      paddingHorizontal: 8,
+      paddingVertical: 8,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      backgroundColor: colors.surface,
+      width: 68,
+      gap: 4,
+    },
+    iconOptionActive: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primaryContainer,
+    },
+    iconOptionLabel: { color: colors.textMuted, fontSize: 10, fontWeight: '600' },
+    iconOptionLabelActive: { color: colors.onPrimaryContainer, fontWeight: '700' },
     catTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
     catName: { color: colors.text, fontSize: 15, fontWeight: '700' },
     bucketBadge: {

@@ -10,6 +10,7 @@ import { SlidersHorizontal } from 'lucide-react-native';
 import { ProgressTrack, SectionHeader, SemanticBadge } from '../components';
 import { BudgetBucket } from '../data/referenceCategories';
 import Card from '../ui/Card';
+import { CategoryIcon } from '../ui/CategoryIcon';
 import MoneyText from '../ui/MoneyText';
 import ProgressRing from '../ui/ProgressRing';
 import { TAB_BAR_SPACE, useTheme } from '../ui/theme';
@@ -153,7 +154,7 @@ export default function BudgetsScreen({
                 ]}>
                 <View style={styles.rowBetween}>
                   <View style={styles.dotLabel}>
-                    <View style={[styles.dot, { backgroundColor: color }]} />
+                    <CategoryIcon category={cat} size={30} iconSize={15} />
                     <Text style={[type.body, { color: colors.text, fontFamily: font.semibold }]}>
                       {cat.name}
                     </Text>

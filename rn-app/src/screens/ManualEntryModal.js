@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DEFAULT_CATEGORIES } from '../data/referenceCategories';
 import { DarkColors, LightColors, Radius, Spacing } from '../theme/colors';
+import { CategoryIcon } from '../ui/CategoryIcon';
 import { parseRupeesToPaise } from '../utils/moneyFormatter';
 
 const KINDS = [
@@ -217,8 +218,9 @@ export default function ManualEntryModal({
                   return (
                     <Pressable
                       key={cat.id}
-                      style={[styles.chip, active && styles.chipActive]}
+                      style={[styles.chip, styles.catChip, active && styles.chipActive]}
                       onPress={() => setSelectedCategoryId(cat.id)}>
+                      <CategoryIcon category={cat} size={22} iconSize={12} />
                       <Text style={[styles.chipText, active && styles.chipTextActive]}>
                         {cat.name}
                       </Text>
@@ -305,6 +307,12 @@ const createStyles = colors =>
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.outline,
+    },
+    catChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingLeft: 6,
     },
     chipActive: { backgroundColor: colors.primaryContainer, borderColor: colors.primary },
     chipText: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },

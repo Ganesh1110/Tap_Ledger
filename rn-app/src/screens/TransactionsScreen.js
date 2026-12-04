@@ -7,15 +7,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {
-  ArrowDownLeft,
-  ArrowLeftRight,
-  ArrowUpRight,
-  FileSpreadsheet,
-} from 'lucide-react-native';
+import { FileSpreadsheet } from 'lucide-react-native';
 import { EmptyState } from '../components';
 import { DEFAULT_CATEGORIES } from '../data/referenceCategories';
 import Card from '../ui/Card';
+import { CategoryIcon } from '../ui/CategoryIcon';
 import MoneyText from '../ui/MoneyText';
 import SpendBarChart from '../ui/SpendBarChart';
 import { TAB_BAR_SPACE, useTheme } from '../ui/theme';
@@ -50,6 +46,10 @@ export default function TransactionsScreen({
   );
   const categoryMap = useMemo(
     () => Object.fromEntries((categories || DEFAULT_CATEGORIES).map(c => [c.id, c.name])),
+    [categories],
+  );
+  const categoryObjMap = useMemo(
+    () => Object.fromEntries((categories || DEFAULT_CATEGORIES).map(c => [c.id, c])),
     [categories],
   );
 
@@ -165,11 +165,6 @@ export default function TransactionsScreen({
         renderItem={({ item }) => {
           const isTransfer = item.kind === 'TRANSFER';
           const isIncome = item.direction === 'IN' || item.kind === 'INCOME';
-          const badgeBg = isTransfer
-            ? colors.transferSoft
-            : isIncome
-            ? colors.incomeSoft
-            : colors.expenseSoft;
           const badgeFg = isTransfer
             ? colors.transfer
             : isIncome
@@ -180,23 +175,20 @@ export default function TransactionsScreen({
           const accText = isTransfer
             ? `${accountMap[item.accountId] || 'From'} → ${accountMap[item.toAccountId] || 'To'}`
             : accountMap[item.accountId] || 'Account';
+          const catObj = categoryObjMap[item.categoryId];
           const catText = isTransfer
             ? 'Transfer'
             : item.status === 'PENDING'
             ? 'Needs review'
-            : categoryMap[item.categoryId] || (isIncome ? 'Income' : 'Other');
+            : catObj?.name || (isIncome ? 'Income' : 'Other');
 
           return (
             <Card padded={false} style={styles.txCard}>
-              <View style={[styles.avatar, { backgroundColor: badgeBg }]}>
-                {isTransfer ? (
-                  <ArrowLeftRight size={17} color={badgeFg} />
-                ) : isIncome ? (
-                  <ArrowDownLeft size={17} color={badgeFg} />
-                ) : (
-                  <ArrowUpRight size={17} color={badgeFg} />
-                )}
-              </View>
+              <CategoryIcon
+                category={catObj}
+                kind={isIncome ? 'INCOME' : item.kind}
+                size={38}
+              />
               <View style={styles.txLeft}>
                 <Text style={[type.body, { color: colors.text, fontFamily: font.semibold }]}>
                   {item.merchant || 'Transaction'}

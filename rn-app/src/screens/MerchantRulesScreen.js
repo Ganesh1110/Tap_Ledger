@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState, ModalHeader } from '../components';
 import { DarkColors, LightColors, Spacing } from '../theme/colors';
+import { CategoryIcon } from '../ui/CategoryIcon';
 
 export default function MerchantRulesScreen({
   visible,
@@ -82,11 +83,14 @@ export default function MerchantRulesScreen({
               const cat = categoryMap[rule.categoryId];
               return (
                 <View key={rule.id} style={styles.card}>
-                  <View style={styles.flex1}>
-                    <Text style={styles.keyword}>"{rule.keyword}"</Text>
-                    <Text style={styles.sub}>
-                      Maps to {cat ? `${cat.name} (${cat.bucket})` : 'Category'}
-                    </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: 8 }}>
+                    <CategoryIcon category={cat} size={34} iconSize={17} />
+                    <View style={styles.flex1}>
+                      <Text style={styles.keyword}>"{rule.keyword}"</Text>
+                      <Text style={styles.sub}>
+                        Maps to {cat ? `${cat.name} (${cat.bucket})` : 'Category'}
+                      </Text>
+                    </View>
                   </View>
                   <Pressable
                     style={styles.deleteBtn}

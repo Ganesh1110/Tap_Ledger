@@ -285,6 +285,7 @@ export async function closeMonthInLedger({ year, month, summary }) {
 export async function addCategoryToLedger({
   name,
   bucket,
+  icon,
   advancePolicy = AdvancePolicy.CARRY_TO_ADVANCE,
 }) {
   const current = await loadLedgerState();
@@ -297,6 +298,7 @@ export async function addCategoryToLedger({
     id: nextId,
     name: name.trim(),
     bucket,
+    ...(icon ? { icon } : {}),
     advancePolicy,
     sortOrder: nextOrder,
     isActive: true,

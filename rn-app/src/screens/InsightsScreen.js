@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Plus } from 'lucide-react-native';
 import { EmptyState } from '../components';
 import Card from '../ui/Card';
+import { CategoryIcon } from '../ui/CategoryIcon';
 import MoneyText from '../ui/MoneyText';
 import ProgressRing from '../ui/ProgressRing';
 import SpendBarChart from '../ui/SpendBarChart';
@@ -264,7 +265,12 @@ export default function InsightsScreen({
                 styles.listRow,
                 idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
               ]}>
-              <Text style={[type.body, { color: colors.text }]}>{cat.name}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: 8 }}>
+                <CategoryIcon category={cat} size={30} iconSize={15} />
+                <Text style={[type.body, { color: colors.text }]} numberOfLines={1}>
+                  {cat.name}
+                </Text>
+              </View>
               <MoneyText
                 paise={cat.spentPaise}
                 masked={isPrivacy}
